@@ -1,0 +1,2235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Revise — Spaced Repetition</title>
+<meta name="description" content="Adaptive spaced repetition: a short nightly plan of quick checks, a fix list, and a study timer.">
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{
+  --bg:#000; --card:#0b0b0b; --card2:#121212; --text:#f4f4f4; --muted:#8b8b8b; --line:#222;
+  --accent:#fff; --accent-soft:#161616; --ok:#fff; --ok-soft:#161616; --warn:#e6e6e6; --warn-soft:#161616; --bad:#fff; --bad-soft:#161616;
+  --glow:0 0 6px rgba(255,255,255,.55),0 0 22px rgba(255,255,255,.18);
+  --glow-sm:0 0 4px rgba(255,255,255,.45);
+  --tglow:0 0 8px rgba(255,255,255,.65),0 0 24px rgba(255,255,255,.25);
+  --on-accent:#000; --shadow:none;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#fff; --card:#fff; --card2:#f5f5f5; --text:#0a0a0a; --muted:#6e6e6e; --line:#e4e4e4;
+  --accent:#000; --accent-soft:#f2f2f2; --ok:#000; --ok-soft:#f2f2f2; --warn:#333; --warn-soft:#f2f2f2; --bad:#000; --bad-soft:#f2f2f2;
+  --glow:0 0 0 1px #000,0 6px 18px rgba(0,0,0,.12); --glow-sm:none; --tglow:none; --on-accent:#fff;
+  color-scheme:light;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+button,a,input,select,textarea,label,summary,[data-open],[data-fix]{touch-action:manipulation} /* no double-tap zoom eating quick taps */
+nav.tabs button *{pointer-events:none}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.005em;
+  padding-bottom:calc(76px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--text)}
+.ic{display:inline-block;vertical-align:-4px;flex-shrink:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+header{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+:root[data-theme="light"] header{background:rgba(255,255,255,.85)}
+.hwrap{max-width:960px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:10px}
+.brand{font-weight:700;font-size:17px;display:flex;align-items:center;gap:10px;letter-spacing:.18em;text-transform:uppercase;text-shadow:var(--tglow)}
+.brand img{width:26px;height:26px;border-radius:7px;box-shadow:var(--glow-sm)}
+.spacer{flex:1}
+main{max-width:960px;margin:0 auto;padding:18px 16px}
+h2{font-size:12px;margin:26px 2px 10px;font-weight:600;text-transform:uppercase;letter-spacing:.16em;color:var(--muted)}
+h2:first-child{margin-top:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:transparent;border-radius:999px;padding:9px 16px;cursor:pointer;white-space:nowrap;transition:.15s}
+.btn:hover{border-color:var(--text)}
+.btn.primary{border-color:var(--accent);color:var(--text);box-shadow:var(--glow);text-shadow:var(--glow-sm)}
+.btn.primary:hover{background:var(--accent);color:var(--on-accent);text-shadow:none}
+.btn.small{padding:6px 12px;font-size:13px}
+.btn.ghost{border-color:transparent}
+.btn.danger{color:var(--muted)}
+.btn.danger:hover{color:var(--text);border-color:var(--text)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.icon-btn{border:none;background:transparent;cursor:pointer;padding:7px;border-radius:999px;line-height:1;color:var(--muted);display:inline-flex;align-items:center;gap:4px;font-size:12px}
+.icon-btn:hover{color:var(--text);background:var(--card2)}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(0,0,0,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);
+  display:flex;justify-content:center;-webkit-user-select:none;user-select:none}
+:root[data-theme="light"] nav.tabs{background:rgba(255,255,255,.92)}
+/* the whole bar, including the strip above the iPhone home indicator, is tappable */
+nav.tabs button{flex:1;max-width:150px;border:none;background:none;padding:10px 2px calc(10px + env(safe-area-inset-bottom));cursor:pointer;color:var(--muted);
+  display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
+nav.tabs button.active{color:var(--text)}
+nav.tabs button.active .ic{filter:drop-shadow(0 0 4px rgba(255,255,255,.9)) drop-shadow(0 0 10px rgba(255,255,255,.4))}
+:root[data-theme="light"] nav.tabs button.active .ic{filter:none}
+.fab{position:fixed;right:18px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:7;width:56px;height:56px;border-radius:50%;
+  border:none;background:var(--accent);color:var(--on-accent);cursor:pointer;box-shadow:var(--glow);display:flex;align-items:center;justify-content:center}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{padding:14px}
+.stat .n{font-size:28px;font-weight:600;font-family:"JetBrains Mono",ui-monospace,monospace;text-shadow:var(--tglow);display:flex;align-items:center;gap:6px}
+.stat .l{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.12em}
+@media (max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;gap:12px;align-items:flex-start}
+.item .body{flex:1;min-width:0}
+.item .title{font-weight:600;word-break:break-word}
+.item .desc{color:var(--muted);font-size:13px;margin-top:2px;white-space:pre-wrap;word-break:break-word;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.item .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--text)}
+.chip .dot{width:7px;height:7px;border-radius:50%;box-shadow:0 0 6px currentColor}
+.badge{font-size:11px;padding:3px 10px;border-radius:999px;font-weight:600;letter-spacing:.04em;border:1px solid var(--line);color:var(--muted)}
+.badge.over{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:var(--glow)}
+.badge.today{color:var(--text);border-color:var(--accent);box-shadow:var(--glow);text-shadow:var(--glow-sm)}
+.badge.up{color:var(--muted)}
+.badge.done{color:var(--muted)}
+.actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.stages{display:flex;gap:4px;margin-top:12px}
+.stage{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.stage.done{background:var(--accent);box-shadow:var(--glow-sm)}
+.stage.over{background:repeating-linear-gradient(90deg,var(--accent) 0 4px,transparent 4px 8px)}
+.stage.today{background:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:30px 12px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.toolbar input,.toolbar select{flex:1;min-width:140px}
+input[type=text],input[type=password],input[type=date],input[type=time],input[type=search],input[type=number],select,textarea{
+  width:100%;border:1px solid var(--line);background:var(--card2);border-radius:12px;padding:10px 12px;outline:none;transition:.15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:var(--glow-sm)}
+input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:11px;color:var(--muted);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.12em}
+/* calendar */
+.cal-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.cal-head .m{font-weight:600;font-size:15px;flex:1;text-align:center;letter-spacing:.14em;text-transform:uppercase;text-shadow:var(--tglow)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .dow{text-align:center;font-size:10px;color:var(--muted);padding:4px 0;letter-spacing:.12em;text-transform:uppercase}
+.cal .d{min-height:62px;border-radius:12px;border:1px solid transparent;background:var(--card2);padding:6px;cursor:pointer;
+  display:flex;flex-direction:column;gap:4px;text-align:left;color:var(--text)}
+.cal .d.out{opacity:.3}
+.cal .d.today{border-color:var(--accent);box-shadow:var(--glow)}
+.cal .d.sel{background:var(--text);color:var(--bg)}
+.cal .d .num{font-size:12px;font-weight:600;font-family:"JetBrains Mono",ui-monospace,monospace}
+.cal .d .dots{display:flex;flex-wrap:wrap;gap:3px}
+.cal .d .dots i{width:6px;height:6px;border-radius:50%;display:block;box-shadow:0 0 5px currentColor}
+.cal .d .cnt{font-size:10px;color:var(--muted)}
+@media (max-width:600px){.cal .d{min-height:48px;padding:4px}}
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+@media (min-width:700px){.modal-bg{align-items:center}}
+.modal{background:var(--card);border:1px solid var(--line);border-bottom:none;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -1px 0 rgba(255,255,255,.35),0 -12px 40px rgba(255,255,255,.06)}
+@media (min-width:700px){.modal{border-radius:22px;border-bottom:1px solid var(--line)}}
+.modal h3{margin:0 0 6px;font-size:19px;font-weight:600}
+.modal .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+.preview{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.timeline{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.tl{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.tl .when{flex:1}
+.tl .when small{color:var(--muted);display:block}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(68px + env(safe-area-inset-top));background:var(--text);color:var(--bg);
+  padding:10px 18px;border-radius:999px;z-index:30;font-size:14px;max-width:92vw;text-align:center;box-shadow:var(--glow);font-weight:500}
+.settings .card{margin-bottom:12px}
+.settings .card>b{font-size:12px;text-transform:uppercase;letter-spacing:.14em}
+.settings p{margin:6px 0;color:var(--muted);font-size:13px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}
+.switch span{font-size:14px}
+.rate{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.rate button{padding:14px 6px;border-radius:14px;border:1px solid var(--line);background:transparent;cursor:pointer}
+.rate button b{display:block;font-size:15px}
+.rate button:hover{border-color:var(--accent);box-shadow:var(--glow)}
+.banner{border:1px solid var(--accent);box-shadow:var(--glow);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.banner .t{flex:1;min-width:180px;font-size:14px}
+.hidden{display:none!important}
+.bars{display:flex;align-items:flex-end;gap:5px;height:90px;margin-top:10px}
+.bars div{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px;box-shadow:var(--glow-sm)}
+.bars-l{display:flex;gap:5px;font-size:10px;color:var(--muted);margin-top:4px}
+.bars-l span{flex:1;text-align:center}
+/* focus / pomodoro */
+.focus-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:760px){.focus-grid{grid-template-columns:1fr}}
+.timer{display:flex;flex-direction:column;align-items:center;gap:16px;padding:26px 16px}
+.ring{position:relative;width:250px;height:250px;max-width:72vw;max-height:72vw}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.ring circle{fill:none;stroke-width:6}
+.ring .track{stroke:var(--line)}
+.ring .prog{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .4s linear;filter:drop-shadow(0 0 4px rgba(255,255,255,.9)) drop-shadow(0 0 12px rgba(255,255,255,.45))}
+:root[data-theme="light"] .ring .prog{filter:none}
+.ring.brk .prog{stroke-dasharray:2 10!important;stroke-linecap:round}
+.ring .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.ring .time{font-size:52px;font-weight:500;font-family:"JetBrains Mono",ui-monospace,monospace;letter-spacing:-2px;text-shadow:var(--tglow)}
+.ring .phase{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.22em;font-weight:600}
+.rounds{display:flex;gap:7px}
+.rounds i{width:7px;height:7px;border-radius:50%;border:1px solid var(--muted);display:block}
+.rounds i.on{background:var(--accent);border-color:var(--accent);box-shadow:var(--glow-sm)}
+.ctrls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.ctrls .btn.big{padding:13px 34px;font-size:15px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.presets button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 12px;cursor:pointer;font-size:12px;font-family:"JetBrains Mono",ui-monospace,monospace}
+.presets button.on{border-color:var(--accent);box-shadow:var(--glow);text-shadow:var(--glow-sm)}
+.num{display:flex;align-items:center;gap:8px}
+.num input{width:78px!important;text-align:center;font-family:"JetBrains Mono",ui-monospace,monospace}
+.num span{color:var(--muted);font-size:13px}
+.goal{height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:10px}
+.goal div{height:100%;background:var(--accent);box-shadow:var(--glow);border-radius:2px}
+.day-h{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
+.day-h small{font-family:"JetBrains Mono",ui-monospace,monospace;color:var(--text)}
+.rec{display:flex;gap:10px;align-items:center;padding:12px 14px}
+.rec+.rec{border-top:1px solid var(--line)}
+.rec .body{flex:1;min-width:0}
+.rec .tm{font-size:12px;color:var(--muted);margin-top:3px}
+.rec .dur{font-weight:500;font-family:"JetBrains Mono",ui-monospace,monospace;min-width:58px;text-align:right;text-shadow:var(--tglow)}
+.recs{padding:0}
+.selbar{position:sticky;top:64px;z-index:4;display:flex;gap:8px;align-items:center;background:var(--card2);border:1px solid var(--accent);border-radius:999px;padding:6px 8px 6px 16px;margin-bottom:8px;flex-wrap:wrap}
+.selbar .t{flex:1}
+.toast .undo{background:none;border:none;color:var(--bg);font-weight:700;margin-left:10px;cursor:pointer;text-decoration:underline}
+.big-num{font-size:26px;font-weight:500;font-family:"JetBrains Mono",ui-monospace,monospace;text-shadow:var(--tglow)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.seg button{border:none;background:none;color:var(--muted);padding:6px 16px;border-radius:999px;cursor:pointer;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.seg button.on{background:var(--accent);color:var(--on-accent);box-shadow:var(--glow)}
+.cap{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.12em}
+.rate{grid-template-columns:repeat(4,1fr)}
+.rate button small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+@media (max-width:520px){.rate{grid-template-columns:repeat(2,1fr)}}
+.plan-head{margin-bottom:4px}
+.ph-top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.ph-title{font-size:21px;font-weight:600;margin-top:2px;text-shadow:var(--tglow)}
+.ph-sub{color:var(--muted);font-size:13px;margin-top:2px}
+.ph-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.plan-head .big-num{font-size:20px;display:flex;align-items:center;gap:4px}
+.hint{color:var(--muted);font-size:13px;margin:10px 2px}
+.chip.muted{color:var(--muted)}
+.chip.exam{border-color:var(--accent);box-shadow:var(--glow-sm)}
+.item.fix{border-style:dashed}
+details.later{margin-top:22px}
+details.later summary{cursor:pointer;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.12em;font-weight:600;padding:4px 2px}
+details.later summary small{text-transform:none;letter-spacing:0;font-weight:400}
+.qs{margin:14px 0;padding-left:22px}.qs li{margin:6px 0}
+.recall{margin:14px 0;font-size:15px}
+.done-box{text-align:center;padding:10px 4px}
+.done-box .done-ic{filter:drop-shadow(0 0 8px rgba(255,255,255,.7))}
+.cal .d .dots i.ex{background:transparent;border:1.5px solid currentColor;border-radius:2px}
+.stage.lv0{background:var(--line)}.stage.lv1{background:var(--muted);opacity:.5}.stage.lv2{background:var(--muted)}.stage.lv3{background:var(--accent);opacity:.7}.stage.lv4{background:var(--accent);box-shadow:var(--glow-sm)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:6px}
+.subj-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.subj-row{display:flex;gap:10px;align-items:center}.subj-row .chip{min-width:72px}.subj-row input{flex:1}
+</style>
+</head>
+<body>
+<header><div class="hwrap">
+  <div class="brand"><img src="icon.svg" alt="">Revise</div>
+  <div class="spacer"></div>
+  <button class="icon-btn hidden" id="syncBtn" title="Sync now" style="font-size:14px"></button>
+  <button class="icon-btn" id="themeBtn" title="Light / dark" data-ic="contrast"></button>
+</div></header>
+
+<main id="view"></main>
+
+<button class="fab" id="fab" title="Add topic" aria-label="Add topic" data-ic="plus"></button>
+
+<nav class="tabs">
+  <button data-tab="today" class="active"><span class="i" data-ic="home"></span>Tonight</button>
+  <button data-tab="focus"><span class="i" data-ic="timer"></span>Focus</button>
+  <button data-tab="calendar"><span class="i" data-ic="calendar"></span>Calendar</button>
+  <button data-tab="topics"><span class="i" data-ic="book"></span>Topics</button>
+  <button data-tab="stats"><span class="i" data-ic="chart"></span>Stats</button>
+  <button data-tab="settings"><span class="i" data-ic="sliders"></span>Settings</button>
+</nav>
+
+<div id="modalRoot"></div>
+
+<script>
+const ICONS = {
+  home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
+  timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2h5"/>',
+  calendar:'<rect x="3" y="4.5" width="18" height="17" rx="3"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/>',
+  book:'<path d="M4 19V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/>',
+  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  contrast:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  play:'<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>',
+  pause:'<path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z" fill="currentColor" stroke="none"/>',
+  skip:'<path d="M5 5l10 7-10 7z" fill="currentColor"/><path d="M19 5v14"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
+  pip:'<rect x="2" y="4" width="20" height="16" rx="3"/><rect x="12" y="11" width="7" height="6" rx="1.5" fill="currentColor"/>',
+  cloud:'<path d="M7 19h10.5a4.5 4.5 0 0 0 .5-8.97A6 6 0 0 0 6.34 9.5 4.75 4.75 0 0 0 7 19z"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  close:'<path d="M6 6l12 12M18 6L6 18"/>',
+  flame:'<path d="M12 22c4 0 7-2.7 7-6.8 0-4.5-4-6.7-5-11.2-2.5 2-3.5 4.5-3.5 6.5C9 9.5 8 8.5 7.5 7 6 9 5 11.2 5 15.2 5 19.3 8 22 12 22z"/>',
+  download:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
+  upload:'<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>',
+  link:'<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4"/>',
+  refresh:'<path d="M20 11a8 8 0 0 0-14.7-4.4L3 9M3 4v5h5M4 13a8 8 0 0 0 14.7 4.4L21 15M21 20v-5h-5"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  select:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>'
+};
+const ic = (n, sz = 20) => `<svg class="ic" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
+/* ============ Dates ============ */
+// Late-night study counts for the previous day: the "day" starts at dayStartH (default 5 am).
+let dayStartH = 5;
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate()+n); return ymd(d); };
+const dayOf = ts => ymd(new Date(ts - dayStartH*3600e3));
+const today = () => dayOf(Date.now());
+const diff = (a, b) => Math.round((parse(a) - parse(b)) / 86400000); // a - b in days
+const fmt = s => parse(s).toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'});
+const fmtLong = s => parse(s).toLocaleDateString(undefined, {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+function rel(s){
+  const n = diff(s, today());
+  if(n===0) return 'Today'; if(n===1) return 'Tomorrow'; if(n===-1) return 'Yesterday';
+  return n>0 ? `in ${n} days` : `${-n} days ago`;
+}
+const relIn = n => n<=0 ? 'today' : n===1 ? 'tomorrow' : `in ${n} days`;
+const agoDays = n => n<=0 ? 'today' : n===1 ? 'yesterday' : `${n} days ago`;
+const uid = () => Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+
+/* ============ Storage ============ */
+const KEY = 'revise-me.v1';
+/* This personal copy lives on the same site as the shared Tiktok copy, so it keeps its own storage.
+   First run: bring over the data, timer and sync settings the shared copy saved in this browser. */
+try{
+  if(!localStorage.getItem(KEY)) for(const k of ['v1','timer','sync']){
+    const old = localStorage.getItem('revise.'+k);
+    if(old != null && localStorage.getItem('revise-me.'+k) == null) localStorage.setItem('revise-me.'+k, old);
+  }
+}catch(e){}
+const DEFAULT = {
+  topics: [],   // {id, subject, title, description, prompts, learned, created, archived, s:{iv,due,last,reps,lapses}, checks:[...]}
+  fixes: [],    // {id, topicId, text, created, done}
+  settings: { reminderTime:'23:00', autoReminder:true, notify:false, theme:'dark',
+              dayStart:5, budgetNormal:20, budgetFree:45, freeDays:[2,3], adaptBudget:true, subjects:{}, busyUntil:null },
+  log: [],      // one entry per check: {id, date, at, topicId, stage:'check', rating, mins}
+  // Pomodoro / stopwatch settings and study-session records
+  focus: { study:25, brk:5, longBrk:15, longEvery:4, autoStart:false, sound:true, goal:120, nowPlaying:true, noise:'silent', swRemind:0 },
+  sessions: [] // {id, start, end, minutes, subject, topicId, topicTitle, note, completed, manual, stopwatch}
+};
+/* Old topics used fixed 1-3-7-14-30 review dates. Convert them once into the adaptive schedule.
+   Deterministic, so every synced device converts the same way. */
+function migrateTopic(t){
+  if(t.s){ t.checks ||= []; return t; }
+  const done = (t.reviews||[]).filter(r => r.done).sort((a,b) => a.done.localeCompare(b.done));
+  const map = {hard:'shaky', ok:'good', easy:'easy'};
+  t.checks = done.map((r,k) => ({ id:t.id+'-m'+k, date:r.done, rating:map[r.rating]||'good', note:'', mins:0 }));
+  const learned = t.learned || ymd(new Date(t.created||Date.now()));
+  if(!done.length) t.s = { iv:1, due:addDays(learned, 1), last:null, reps:0, lapses:0 };
+  else {
+    const last = done[done.length-1];
+    const pending = (t.reviews||[]).filter(r => !r.done && !r.extra);
+    let iv = last.extra || last.rating==='hard' ? 1
+           : pending.length && typeof last.interval==='number' ? Math.max(1, pending[0].interval - last.interval) : 30;
+    t.s = { iv, due:addDays(last.done, iv), last:last.done, reps:done.length, lapses:0 };
+  }
+  delete t.reviews;
+  return t;
+}
+let db = load();
+dayStartH = db.settings.dayStart ?? 5;
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw){ return normalize(JSON.parse(raw)); }
+  }catch(e){}
+  return normalize({});
+}
+function normalize(d){
+  const out = {...structuredClone(DEFAULT), ...d,
+    settings:{...DEFAULT.settings, ...(d.settings||{})},
+    focus:{...DEFAULT.focus, ...(d.focus||{})},
+    topics: (Array.isArray(d.topics) ? d.topics : []).map(migrateTopic),
+    fixes: Array.isArray(d.fixes) ? d.fixes : [],
+    sessions: Array.isArray(d.sessions) ? d.sessions : [],
+    log: (Array.isArray(d.log) ? d.log : []).map(l => l.id ? l : {...l, id: Math.random().toString(36).slice(2,10)+(l.date||'')}),
+    deleted: d.deleted || {}, meta: d.meta || {}};
+  if(out.settings.reminderTime === '08:00' && !d.settings?.rhythmSet) out.settings.reminderTime = '23:00'; // old default → your study time
+  out.settings.rhythmSet = true;
+  out.settings.subjects ||= {};
+  return out;
+}
+/* Change tracking for sync: every save() compares items with the last snapshot, stamps
+   changed ones with `updated`, and records deleted ids as tombstones. */
+const SYNCED_SETTINGS = ['reminderTime','autoReminder','dayStart','budgetNormal','budgetFree','freeDays','adaptBudget','subjects','busyUntil'];
+const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
+function sig(x){ const {updated, ...rest} = x; return JSON.stringify(rest); }
+const syncedItems = d => [...d.topics, ...d.sessions, ...d.log, ...d.fixes];
+function indexSnap(d){
+  const m = new Map();
+  syncedItems(d).forEach(x => m.set(x.id, sig(x)));
+  m.set('@settings', JSON.stringify(pick(d.settings, SYNCED_SETTINGS)));
+  m.set('@focus', JSON.stringify(d.focus));
+  return m;
+}
+let snap = indexSnap(db);
+function stamp(){
+  const now = Date.now(), seen = new Set();
+  for(const x of syncedItems(db)){
+    seen.add(x.id);
+    if(snap.get(x.id) !== sig(x)){ x.updated = now; delete db.deleted[x.id]; }
+  }
+  for(const k of snap.keys()) if(!k.startsWith('@') && !seen.has(k)) db.deleted[k] = now;
+  if(snap.get('@settings') !== JSON.stringify(pick(db.settings, SYNCED_SETTINGS))) db.meta.settingsUpdated = now;
+  if(snap.get('@focus') !== JSON.stringify(db.focus)) db.meta.focusUpdated = now;
+  snap = indexSnap(db);
+}
+function writeLocal(){ try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){ toast('Could not save — storage is unavailable'); } }
+function save(){ dayStartH = db.settings.dayStart ?? 5; stamp(); writeLocal(); scheduleSync(); }
+
+/* ============ Model: adaptive scheduling ============ */
+const CHECK_MIN = 6, FIX_MIN = 15, MAX_IV = 180;
+const RATING_LABEL = { forgot:'Forgot', shaky:'Shaky', good:'Got it', easy:'Easy' };
+const ratingLabel = r => RATING_LABEL[r] || ({hard:'Shaky', ok:'Got it'})[r] || '';
+function subjectColor(name){
+  let h = 0; for(const c of (name||'').toLowerCase()) h = (h*31 + c.charCodeAt(0)) % 360;
+  return `hsl(${h} 100% 66%)`;
+}
+function subjects(){
+  return [...new Set([...db.topics.map(t => t.subject), ...Object.keys(db.settings.subjects||{})].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+}
+function getTopic(id){ return db.topics.find(t => t.id === id); }
+const activeTopics = () => db.topics.filter(t => !t.archived);
+
+// Exams: days until the subject's next exam (null when none set or already past)
+function examIn(subject){
+  const e = db.settings.subjects?.[subject]?.exam; if(!e) return null;
+  const n = diff(e, today()); return n >= 0 ? n : null;
+}
+function sinceLast(t){ return Math.max(0, diff(today(), t.s.last || t.learned || today())); }
+
+/* How long until the next check, given how this one went.
+   - Forgot → tomorrow.  Shaky → a little longer than before.
+   - Got it / Easy → the gap grows 2.5× / 3.5×.
+   - Being late but still remembering counts in your favour (up to 3× the previous gap). */
+function nextIv(t, rating){
+  const s = t.s;
+  if(rating==='forgot') return 1;
+  if(!s.reps) return {shaky:1, good:3, easy:5}[rating];
+  if(rating==='shaky') return Math.max(2, Math.round(s.iv*1.2));
+  const base = Math.max(s.iv, Math.min(sinceLast(t), s.iv*3), 1); // lateness helps, but only up to 3× the old gap
+  let iv = Math.round(base * (rating==='easy' ? 3.5 : 2.5));
+  if(s.lapses >= 3) iv = Math.round(iv*0.8); // topics you keep forgetting grow more gently
+  return Math.min(MAX_IV, Math.max(2, iv));
+}
+// With an exam coming up, make sure every topic of that subject gets checked before it.
+function capForExam(t, iv){
+  const d = examIn(t.subject); if(d==null) return iv;
+  return Math.min(iv, Math.max(1, Math.floor(d/2)));
+}
+const plannedIv = (t, rating) => capForExam(t, nextIv(t, rating));
+
+// Memory strength, from how far apart checks have become
+function strength(t){ if(!t.s.reps) return 0; const iv = t.s.iv; return iv>=30 ? 4 : iv>=10 ? 3 : iv>=3 ? 2 : 1; }
+const STRENGTH = ['New', 'Weak', 'Building', 'Solid', 'Strong'];
+function strengthBar(t){
+  const n = strength(t);
+  return `<div class="stages" title="Memory: ${STRENGTH[n]}">${[1,2,3,4].map(i => `<div class="stage ${i<=n?'done':''}"></div>`).join('')}</div>`;
+}
+
+function doCheck(topicId, rating, note, mins){
+  const t = getTopic(topicId), td = today(), now = Date.now();
+  const prev = {...t.s};
+  const iv = plannedIv(t, rating);
+  t.s = { iv, due:addDays(td, iv), last:td, reps:t.s.reps+1, lapses:t.s.lapses + (rating==='forgot'?1:0) };
+  const check = { id:uid(), date:td, rating, note:note||'', mins:mins||0, prev };
+  let fix = null;
+  if(rating==='forgot' || (rating==='shaky' && note)){
+    fix = { id:uid(), topicId, text: note || `Go over ${t.title} again`, created:td, done:null };
+    db.fixes.push(fix); check.fixId = fix.id;
+  }
+  t.checks.push(check);
+  db.log.push({ id:check.id, date:td, at:now, topicId, stage:'check', rating, mins:mins||0 });
+  save();
+  return {t, check, fix, iv};
+}
+function undoCheck(topicId){
+  const t = getTopic(topicId), c = t?.checks.at(-1);
+  if(!c || !c.prev) return false;
+  t.s = c.prev; t.checks.pop();
+  db.log = db.log.filter(l => l.id !== c.id);
+  if(c.fixId) db.fixes = db.fixes.filter(f => f.id !== c.fixId);
+  save(); return true;
+}
+
+/* ---- Fix list: the specific things you got wrong ---- */
+const openFixes = () => db.fixes.filter(f => !f.done && getTopic(f.topicId) && !getTopic(f.topicId).archived)
+                                .sort((a,b) => a.created.localeCompare(b.created));
+function markFixed(id){
+  const f = db.fixes.find(x => x.id === id); if(!f) return;
+  f.done = today();
+  const t = getTopic(f.topicId), tom = addDays(today(), 1);
+  if(t && t.s.due > tom) t.s.due = tom; // quick re-check tomorrow to make sure the fix stuck
+  save();
+}
+
+/* ---- Tonight's plan ---- */
+const isBusy = () => !!db.settings.busyUntil && db.settings.busyUntil >= today();
+const isFreeDay = () => (db.settings.freeDays||[]).includes(parse(today()).getDay());
+// Median minutes of checks on the days you actually did some (last 14 days)
+function typicalMinutes(){
+  const from = addDays(today(), -14), td = today(), by = {};
+  db.log.filter(l => l.date >= from && l.date < td && l.mins).forEach(l => by[l.date] = (by[l.date]||0) + l.mins);
+  const v = Object.values(by).sort((a,b) => a-b);
+  return v.length >= 3 ? v[Math.floor(v.length/2)] : null;
+}
+function budget(){
+  if(isBusy()) return 10;
+  const s = db.settings;
+  let b = isFreeDay() ? s.budgetFree : s.budgetNormal;
+  const real = s.adaptBudget ? typicalMinutes() : null;
+  if(real) b = Math.round(((b + real) / 2) / 5) * 5; // drift towards what you really manage
+  return Math.max(10, Math.min(120, b));
+}
+function priority(t){
+  let p = Math.max(1, sinceLast(t)) / Math.max(1, t.s.iv);   // ≥ 1 once it's due
+  const last = t.checks.at(-1)?.rating;
+  if(last==='forgot') p *= 1.5; else if(last==='shaky') p *= 1.25;
+  if(!t.s.reps) p *= 1.2;
+  const d = examIn(t.subject); if(d!=null && d<=14) p *= 1 + (14-d)/7;
+  return p;
+}
+const dueTopics = () => { const td = today(); return activeTopics().filter(t => t.s.due <= td).sort((a,b) => priority(b) - priority(a)); };
+function doneTonight(){
+  const td = today();
+  const checks = db.log.filter(l => l.date === td && l.stage === 'check').length;
+  const fixes = db.fixes.filter(f => f.done === td).length;
+  return { checks, fixes, mins: checks*CHECK_MIN + fixes*FIX_MIN };
+}
+let extraPlan = 0; // "one more" presses tonight
+function tonightPlan(){
+  const B = budget(), done = doneTonight();
+  let left = Math.max(0, B - done.mins) + extraPlan*CHECK_MIN;
+  const due = dueTopics(), fixes = isBusy() ? [] : openFixes();
+  const items = [];
+  const reserveFix = fixes.length && done.fixes === 0 && left >= CHECK_MIN + FIX_MIN;
+  let checkRoom = reserveFix ? left - FIX_MIN : left;
+  for(const t of due){ if(checkRoom < CHECK_MIN) break; items.push({kind:'check', t, mins:CHECK_MIN}); checkRoom -= CHECK_MIN; }
+  if(reserveFix) items.push({kind:'fix', f:fixes[0], t:getTopic(fixes[0].topicId), mins:FIX_MIN});
+  const later = due.filter(t => !items.some(i => i.t === t));
+  return { B, done, items, later, fixes, mins: items.reduce((a,i) => a+i.mins, 0) };
+}
+const planChecks = () => tonightPlan().items.filter(i => i.kind === 'check');
+
+/* ---- Reminder time that follows your habits ---- */
+const minsAfterDayStart = d => ((d.getHours() - dayStartH + 24) % 24) * 60 + d.getMinutes();
+function habitTime(){
+  const from = Date.now() - 14*864e5, firstByDay = {};
+  const stamps = [...db.log.filter(l => l.at).map(l => l.at), ...db.sessions.map(s => s.start)].filter(ts => ts >= from);
+  stamps.forEach(ts => { const k = dayOf(ts); if(!firstByDay[k] || ts < firstByDay[k]) firstByDay[k] = ts; });
+  const v = Object.values(firstByDay).map(ts => minsAfterDayStart(new Date(ts))).sort((a,b) => a-b);
+  if(v.length < 3) return null;
+  const m = Math.max(0, v[Math.floor(v.length/2)] - 15);          // 15 min before you usually start
+  const abs = (m + dayStartH*60) % 1440;
+  return `${pad(Math.floor(abs/60))}:${pad(Math.round(abs%60/5)*5 % 60)}`;
+}
+const reminderAt = () => (db.settings.autoReminder && habitTime()) || db.settings.reminderTime || '23:00';
+
+/* ============ UI helpers ============ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg, undo){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const el = document.createElement('div'); el.className='toast'; el.textContent=msg;
+  if(undo){
+    const b = document.createElement('button'); b.className='undo'; b.textContent='Undo';
+    b.onclick = () => { undo(); el.remove(); }; el.appendChild(b);
+  }
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), undo ? 6000 : 2600);
+}
+function chip(subject){
+  if(!subject) return '';
+  return `<span class="chip"><span class="dot" style="background:${subjectColor(subject)};color:${subjectColor(subject)}"></span>${esc(subject)}</span>`;
+}
+function examChip(subject){
+  const d = examIn(subject); if(d==null || d>30) return '';
+  return `<span class="chip exam">${d===0 ? 'Exam today' : `Exam in ${d}d`}</span>`;
+}
+const strengthChip = t => `<span class="chip">${STRENGTH[strength(t)]}</span>`;
+function lastText(t){
+  if(!t.s.reps) return `New · learned ${agoDays(diff(today(), t.learned || today()))}`;
+  const r = t.checks.at(-1)?.rating;
+  return `Last check ${agoDays(sinceLast(t))}${r ? ' · '+ratingLabel(r) : ''}`;
+}
+
+let tab = 'today';
+let calMonth = (()=>{ const d=parse(today()); return new Date(d.getFullYear(), d.getMonth(), 1); })();
+let calSel = today();
+let topicFilter = { q:'', subject:'', state:'active' };
+let runMode = false; // "Start here": go through tonight's plan one item after another
+
+function render(){
+  try{ renderInner(); }
+  catch(err){
+    console.error(err);
+    $('#view').innerHTML = `<div class="card empty">Something went wrong showing this page.<br><small>${esc(err.message)}</small><br><br>
+      <button class="btn primary" onclick="location.reload()">Reload the app</button></div>`;
+  }
+}
+function renderInner(){
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab===tab));
+  const v = $('#view');
+  if(tab==='today') v.innerHTML = renderToday();
+  if(tab==='focus'){ v.innerHTML = renderFocus(); updateTimerUI(); prepPipVideo(); }
+  $('#fab').classList.toggle('hidden', tab==='focus');
+  if(tab==='calendar') v.innerHTML = renderCalendar();
+  if(tab==='topics') v.innerHTML = renderTopics();
+  if(tab==='stats') v.innerHTML = renderStats();
+  if(tab==='settings') v.innerHTML = renderSettings();
+  updateBadge();
+}
+
+/* ============ Tonight ============ */
+function checkRow(t, inPlan){
+  return `<div class="card item">
+    <div class="body" data-open="${t.id}" style="cursor:pointer">
+      <div class="title">${esc(t.title)}</div>
+      <div class="meta">${chip(t.subject)}${examChip(t.subject)}<span class="chip muted">${lastText(t)}</span></div>
+    </div>
+    <div class="actions"><button class="btn ${inPlan?'primary':''} small" data-check="${t.id}">Check</button></div>
+  </div>`;
+}
+function fixRow(f, inPlan){
+  const t = getTopic(f.topicId);
+  return `<div class="card item fix">
+    <div class="body" data-fix="${f.id}" style="cursor:pointer">
+      <div class="title">${ic('edit',15)} ${esc(f.text)}</div>
+      <div class="meta">${chip(t?.subject)}<span class="chip muted">${esc(t?.title||'')}</span><span class="chip muted">since ${fmt(f.created)}</span></div>
+    </div>
+    <div class="actions">
+      <button class="btn ${inPlan?'primary':''} small" data-fixgo="${f.id}">${ic('timer',15)}Fix</button>
+      <button class="btn small" data-fixdone="${f.id}">${ic('check',15)}Fixed</button>
+    </div>
+  </div>`;
+}
+function renderToday(){
+  const td = today();
+  let banner = '';
+  if('Notification' in window && Notification.permission === 'default' && !db.settings.dismissedNotif){
+    banner = `<div class="banner"><div class="t">Turn on reminders so Revise can tell you tonight's plan.</div>
+      <button class="btn primary small" data-act="enableNotif">Enable</button>
+      <button class="btn ghost small" data-act="dismissNotif">Later</button></div>`;
+  }
+  if(!db.topics.length){
+    return banner + `<div class="card empty">
+      <div style="color:var(--text);filter:drop-shadow(0 0 8px rgba(255,255,255,.6))">${ic('calendar',44)}</div>
+      <h2 style="margin:8px 0">Welcome to Revise</h2>
+      <p>Add a topic after each lecture. Each night Revise gives you a short plan of <b>quick checks</b> that fits your time,<br>and it spaces them further apart as you remember them better.</p>
+      <button class="btn primary" data-act="add">Add your first topic</button>
+    </div>`;
+  }
+  const P = tonightPlan(), busy = isBusy();
+  const pct = Math.min(100, Math.round(P.done.mins / Math.max(1, P.B) * 100));
+  const doneTxt = P.done.checks || P.done.fixes
+    ? `${P.done.checks} check${P.done.checks===1?'':'s'}${P.done.fixes ? ` · ${P.done.fixes} fix${P.done.fixes>1?'es':''}` : ''} done` : 'Nothing done yet';
+  const head = `<div class="card plan-head">
+    <div class="ph-top">
+      <div><div class="cap">Tonight · ${fmt(td)}</div>
+        <div class="ph-title">${P.items.length ? `${P.items.length} thing${P.items.length>1?'s':''} · ~${P.mins} min` : P.done.mins ? 'Done for tonight' : 'Nothing due tonight'}</div>
+        <div class="ph-sub">${busy ? `Busy mode until ${fmt(db.settings.busyUntil)} · only the most important checks` : `${isFreeDay()?'Free day':'Normal day'} · ${P.B} min plan`} · ${doneTxt}</div></div>
+      <div class="big-num">${ic('flame',20)}${streak()}</div>
+    </div>
+    <div class="goal"><div style="width:${pct}%"></div></div>
+    <div class="ph-btns">
+      ${P.items.length ? `<button class="btn primary" data-act="startRun">${ic('play',15)}Start here</button>` : ''}
+      ${!P.items.length && P.later.length ? `<button class="btn primary" data-act="more">${ic('plus',15)}Do one more</button>` : ''}
+      <button class="btn small ghost" data-act="${busy?'unbusy':'busy'}">${busy ? 'End busy mode' : 'Busy week?'}</button>
+    </div>
+  </div>`;
+  const plan = P.items.length ? `<h2>Tonight's plan</h2><div class="list">${P.items.map(i => i.kind==='fix' ? fixRow(i.f, true) : checkRow(i.t, true)).join('')}</div>
+      <p class="hint">A check is quick: recall it, rate it, move on — about ${CHECK_MIN} minutes. Don't relearn the whole lecture; anything you missed goes to the Fix list.</p>`
+    : P.done.mins ? `<div class="card empty">${ic('check',28)}<br>That's tonight done. Anything you didn't get to just waits — no pile-up, no penalty.</div>` : '';
+  const otherFixes = P.fixes.filter(f => !P.items.some(i => i.f === f));
+  const fixes = otherFixes.length ? `<h2>Fix list · ${otherFixes.length}</h2><div class="list">${otherFixes.slice(0,5).map(f => fixRow(f)).join('')}</div>
+      ${otherFixes.length>5 ? `<p class="hint">+${otherFixes.length-5} more in the topics they belong to.</p>` : ''}` : '';
+  const later = P.later.length ? `<details class="later"><summary>Later · ${P.later.length} topic${P.later.length>1?'s':''} waiting <small>(safe to leave — they come back when there's room)</small></summary>
+      <div class="list" style="margin-top:10px">${P.later.map(t => checkRow(t)).join('')}</div></details>` : '';
+  const soon = activeTopics().filter(t => t.s.due > td && t.s.due <= addDays(td, 7)).sort((a,b) => a.s.due.localeCompare(b.s.due));
+  const upcoming = `<h2>Coming up this week</h2>${soon.length ? `<div class="card recs">${soon.map(t => `<div class="rec" data-open="${t.id}" style="cursor:pointer">
+      <div class="body"><b>${esc(t.title)}</b><div class="tm">${esc(t.subject||'')}${t.subject?' · ':''}${STRENGTH[strength(t)]}</div></div><span class="cap">${rel(t.s.due)}</span></div>`).join('')}</div>`
+    : `<div class="card empty">Nothing else this week.</div>`}`;
+  return banner + head + plan + fixes + later + upcoming;
+}
+function streak(){
+  const days = new Set([...db.log.map(l => l.date), ...db.fixes.filter(f=>f.done).map(f=>f.done)]);
+  let d = today(), n = 0;
+  if(!days.has(d)) d = addDays(d, -1); // tonight not done yet doesn't break the streak
+  while(days.has(d)){ n++; d = addDays(d, -1); }
+  return n;
+}
+
+/* ============ Quick check ============ */
+let checkOpened = 0;
+function checkModal(id){
+  const t = getTopic(id); if(!t) return;
+  checkOpened = Date.now();
+  const qs = (t.prompts||'').split('\n').map(s=>s.trim()).filter(Boolean);
+  const prompt = qs.length
+    ? `<ol class="qs">${qs.map(q => `<li>${linkify(esc(q))}</li>`).join('')}</ol>`
+    : `<p class="recall">Without looking: write down or say out loud the main ideas of <b>${esc(t.title)}</b>. Then do one quick question if you have one.</p>`;
+  const opt = r => { const iv = plannedIv(t, r); return relIn(iv); };
+  openModal(`<div style="display:flex;gap:8px;align-items:flex-start">
+      <div style="flex:1"><div class="cap">Quick check${runMode ? ' · plan' : ''}</div><h3>${esc(t.title)}</h3>
+      <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap">${chip(t.subject)}${strengthChip(t)}<span class="chip muted">${lastText(t)}</span></div></div>
+      <button class="icon-btn" data-m="cancel" aria-label="Close">${ic('close')}</button>
+    </div>
+    <div id="ckStep1">
+      ${prompt}
+      <button class="btn" id="reveal" style="width:100%">${ic('eye',16)}Show my notes</button>
+      <div id="notes" class="hidden card" style="margin-top:10px;white-space:pre-wrap;word-break:break-word">${t.description ? linkify(esc(t.description)) : '<i>No notes for this topic — check against your lecture slides.</i>'}</div>
+      <p style="margin:16px 0 0;font-weight:600">How did it go?</p>
+      <div class="rate">
+        <button data-rate="forgot" data-id="${id}"><b>Forgot</b><small>again ${opt('forgot')}</small></button>
+        <button data-rate="shaky" data-id="${id}"><b>Shaky</b><small>next ${opt('shaky')}</small></button>
+        <button data-rate="good" data-id="${id}"><b>Got it</b><small>next ${opt('good')}</small></button>
+        <button data-rate="easy" data-id="${id}"><b>Easy</b><small>next ${opt('easy')}</small></button>
+      </div>
+    </div>
+    <div id="ckStep2" class="hidden">
+      <p style="font-weight:600;margin:16px 0 0">What did you miss?</p>
+      <p class="hint" style="margin-top:4px">Be specific (e.g. “carry out of a full adder”). It goes on your Fix list — fix it later, not now.</p>
+      <input type="text" id="ckMiss" placeholder="The bit you got wrong or couldn't remember">
+      <div class="foot"><button class="btn" data-m="ckSkip">Skip</button><button class="btn primary" data-m="ckSave">Save</button></div>
+    </div>`);
+  $('#reveal').onclick = () => { $('#notes').classList.remove('hidden'); $('#reveal').classList.add('hidden'); };
+  checkPending = { id, rating:null };
+}
+let checkPending = null;
+function rateCheck(id, rating){
+  checkPending = { id, rating };
+  if(rating==='forgot' || rating==='shaky'){
+    $('#ckStep1').classList.add('hidden'); $('#ckStep2').classList.remove('hidden');
+    $('#ckStep2 p').textContent = rating==='forgot' ? 'What did you forget?' : 'Which part was shaky?';
+    $('#ckMiss').focus(); return;
+  }
+  finishCheck('');
+}
+function finishCheck(note){
+  const {id, rating} = checkPending || {}; if(!rating) return;
+  checkPending = null;
+  const mins = Math.max(1, Math.min(60, Math.round((Date.now() - checkOpened) / 60000)));
+  const {t, fix, iv} = doCheck(id, rating, note, mins);
+  const nextItem = runMode ? tonightPlan().items[0] : null;
+  pendingRender = true;
+  openModal(`<div class="done-box">
+      <div class="done-ic">${ic('check',40)}</div>
+      <h3>Done.</h3>
+      <p>Next check on <b>${esc(t.title)}</b> ${relIn(iv)} (${fmt(t.s.due)}).</p>
+      ${fix ? `<p class="hint">“${esc(fix.text)}” is on your Fix list. <b>Don't relearn it now</b> — fix just that bit when you have time.</p>`
+            : `<p class="hint">No need to go back over the lecture — you remembered it. Move on.</p>`}
+    </div>
+    <div class="foot">
+      <button class="btn ghost" data-m="undoCheck" data-id="${t.id}">Undo</button>
+      ${fix ? `<button class="btn" data-fixgo="${fix.id}">${ic('timer',15)}Fix it now</button>` : ''}
+      ${nextItem ? `<button class="btn primary" data-m="runNext">Next in plan →</button>` : `<button class="btn primary" data-m="cancel">${runMode ? 'Finish' : 'Close'}</button>`}
+    </div>`);
+  if(!nextItem) runMode = false;
+}
+function runNext(){
+  const it = tonightPlan().items[0];
+  if(!it){ runMode = false; closeModal(); toast('Plan done for tonight'); return; }
+  if(it.kind==='fix') fixModal(it.f.id); else checkModal(it.t.id);
+}
+
+/* ============ Fix list ============ */
+function fixModal(id){
+  const f = db.fixes.find(x => x.id === id); if(!f) return;
+  const t = getTopic(f.topicId);
+  pendingRender = true;
+  openModal(`<div style="display:flex;gap:8px;align-items:flex-start">
+      <div style="flex:1"><div class="cap">Fix${runMode ? ' · plan' : ''}</div><h3>${esc(f.text)}</h3>
+      <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap">${chip(t?.subject)}<span class="chip muted">${esc(t?.title||'')}</span><span class="chip muted">added ${fmt(f.created)}</span></div></div>
+      <button class="icon-btn" data-m="cancel" aria-label="Close">${ic('close')}</button>
+    </div>
+    <p class="hint" style="margin-top:12px">Open the slides at just this part, redo one example or question, then mark it fixed. Revise will check it again tomorrow.</p>
+    <label>Edit</label><input type="text" id="fxText" value="${esc(f.text)}">
+    <div class="foot">
+      <button class="btn danger" data-m="fixDel" data-id="${f.id}">Delete</button>
+      <button class="btn" data-fixgo="${f.id}">${ic('timer',15)}Start fixing</button>
+      <button class="btn primary" data-fixdone="${f.id}">${ic('check',15)}Mark fixed</button>
+    </div>`);
+  $('#fxText').addEventListener('change', e => { const v = e.target.value.trim(); if(v){ f.text = v; save(); } });
+}
+// Opens the stopwatch tagged with the topic; saving it offers to mark the fix done.
+function startFix(id){
+  const f = db.fixes.find(x => x.id === id); if(!f) return;
+  const t = getTopic(f.topicId);
+  if(anyRunning()){ toast('A timer is already running — finish it first'); return; }
+  if(!isWatch() && isActive()){ toast('Finish or reset the Pomodoro first'); return; }
+  timer.mode = 'watch'; timer.subject = t?.subject || ''; timer.topicId = t?.id || ''; timer.fixId = f.id;
+  timer.note = 'Fix: ' + f.text;
+  runMode = false; closeModal(); tab = 'focus';
+  swToggle(); render(); scrollTo(0,0);
+  toast('Stopwatch running — press Finish & save when it\'s fixed');
+}
+function fixDone(id){
+  markFixed(id); render();
+  toast('Fixed — quick check tomorrow', () => { const f = db.fixes.find(x=>x.id===id); if(f){ f.done = null; save(); render(); } });
+}
+
+/* ============ Calendar ============ */
+function renderCalendar(){
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  const first = new Date(y, m, 1);
+  const start = new Date(first); start.setDate(1 - ((first.getDay()+6)%7)); // Monday start
+  const td = today(), byDay = {};
+  const add = (d, x) => (byDay[d] ||= []).push(x);
+  activeTopics().forEach(t => add(t.s.due < td ? td : t.s.due, {kind:'plan', t}));
+  db.topics.forEach(t => t.checks.forEach(c => add(c.date, {kind:'done', t, c})));
+  Object.entries(db.settings.subjects||{}).forEach(([s, v]) => v?.exam && add(v.exam, {kind:'exam', s}));
+  let cells = '';
+  for(let k=0;k<42;k++){
+    const d = new Date(start); d.setDate(start.getDate()+k);
+    const s = ymd(d); const items = byDay[s] || [];
+    const dots = items.slice(0,6).map(x => x.kind==='exam' ? `<i class="ex" style="color:${subjectColor(x.s)}"></i>`
+      : `<i style="background:${x.kind==='done' ? 'var(--muted)' : subjectColor(x.t.subject)};color:${x.kind==='done' ? 'transparent' : subjectColor(x.t.subject)}"></i>`).join('');
+    cells += `<button class="d ${d.getMonth()!==m?'out':''} ${s===td?'today':''} ${s===calSel?'sel':''}" data-day="${s}">
+      <span class="num">${d.getDate()}</span><span class="dots">${dots}</span>${items.length>6?`<span class="cnt">+${items.length-6}</span>`:''}</button>`;
+  }
+  const sel = byDay[calSel] || [];
+  const rows = sel.map(x => x.kind==='exam' ? `<div class="card item"><div class="body"><div class="title">${esc(x.s)} exam</div><div class="meta">${chip(x.s)}</div></div></div>`
+    : x.kind==='done' ? `<div class="card item"><div class="body" data-open="${x.t.id}" style="cursor:pointer"><div class="title">${esc(x.t.title)}</div>
+        <div class="meta">${chip(x.t.subject)}<span class="badge done">✓ ${ratingLabel(x.c.rating)}${x.c.mins?` · ${x.c.mins} min`:''}</span></div></div></div>`
+    : checkRow(x.t, calSel===td)).join('');
+  return `<div class="card">
+    <div class="cal-head">
+      <button class="icon-btn" data-cal="-1">‹</button>
+      <div class="m">${first.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</div>
+      <button class="icon-btn" data-cal="1">›</button>
+      <button class="btn small" data-cal="0">Today</button>
+    </div>
+    <div class="cal">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="dow">${x}</div>`).join('')}${cells}</div>
+  </div>
+  <h2>${fmtLong(calSel)}</h2>
+  ${calSel===td && sel.some(x=>x.kind==='plan') ? `<p class="hint">Everything due by now is shown here. Tonight's plan picks what fits your time.</p>` : ''}
+  ${rows ? `<div class="list">${rows}</div>` : `<div class="card empty">Nothing on this day.</div>`}`;
+}
+
+/* ============ Topics ============ */
+function renderTopics(){
+  const subs = subjects();
+  let list = db.topics.slice();
+  const q = topicFilter.q.trim().toLowerCase();
+  if(q) list = list.filter(t => (t.title+' '+(t.description||'')+' '+(t.subject||'')).toLowerCase().includes(q));
+  if(topicFilter.subject) list = list.filter(t => t.subject === topicFilter.subject);
+  const st = topicFilter.state;
+  if(st==='active') list = list.filter(t => !t.archived);
+  if(st==='weak') list = list.filter(t => !t.archived && strength(t) <= 1);
+  if(st==='strong') list = list.filter(t => !t.archived && strength(t) >= 3);
+  if(st==='archived') list = list.filter(t => t.archived);
+  list.sort((a,b) => (a.archived - b.archived) || a.s.due.localeCompare(b.s.due) || (b.learned||'').localeCompare(a.learned||''));
+  return `<div class="toolbar">
+    <input type="search" id="q" placeholder="Search topics…" value="${esc(topicFilter.q)}">
+    <select id="fs"><option value="">All subjects</option>${subs.map(s=>`<option ${s===topicFilter.subject?'selected':''}>${esc(s)}</option>`).join('')}</select>
+    <select id="fstate">
+      ${[['active','Active'],['weak','Weak / new'],['strong','Solid & strong'],['archived','Archived'],['all','All']].map(([v,l])=>`<option value="${v}" ${v===st?'selected':''}>${l}</option>`).join('')}
+    </select>
+  </div>
+  ${list.length ? `<div class="list">${list.map(topicRow).join('')}</div>` : `<div class="card empty">No topics here yet.</div>`}`;
+}
+function topicRow(t){
+  const td = today(), nf = db.fixes.filter(f => f.topicId===t.id && !f.done).length;
+  const badge = t.archived ? `<span class="badge done">Archived</span>`
+    : t.s.due <= td ? `<span class="badge today">Due</span>` : `<span class="badge up">Next: ${fmt(t.s.due)}</span>`;
+  return `<div class="card item" data-open="${t.id}" style="cursor:pointer">
+    <div class="body">
+      <div class="title">${esc(t.title)}</div>
+      ${t.description ? `<div class="desc">${esc(t.description)}</div>` : ''}
+      <div class="meta">${chip(t.subject)}${badge}${strengthChip(t)}${nf ? `<span class="chip">${nf} to fix</span>` : ''}${examChip(t.subject)}</div>
+      ${strengthBar(t)}
+    </div>
+  </div>`;
+}
+
+/* ============ Stats ============ */
+function renderStats(){
+  const act = activeTopics(), td = today();
+  const checks = db.log.length;
+  const fixed = db.fixes.filter(f => f.done).length;
+  const timed = db.log.filter(l => l.mins);
+  const avg = timed.length ? Math.round(timed.reduce((a,l)=>a+l.mins,0) / timed.length) : null;
+  const days = [...Array(14)].map((_,k) => addDays(td, k-13));
+  const counts = days.map(d => db.log.filter(l=>l.date===d).length + db.fixes.filter(f=>f.done===d).length);
+  const max = Math.max(1, ...counts);
+  const rc = {forgot:0, shaky:0, good:0, easy:0};
+  const norm = r => ({hard:'shaky', ok:'good'})[r] || r;
+  db.log.forEach(l => { const r = norm(l.rating); if(rc[r]!=null) rc[r]++; });
+  const subs = subjects().map(s => {
+    const ts = act.filter(t => t.subject===s);
+    const by = [0,0,0,0,0]; ts.forEach(t => by[strength(t)]++);
+    return {s, n:ts.length, by, ex:examIn(s)};
+  }).filter(x => x.n);
+  const tm = typicalMinutes();
+  return `<div class="stats">
+    <div class="card stat"><div class="n">${act.length}</div><div class="l">Active topics</div></div>
+    <div class="card stat"><div class="n">${checks}</div><div class="l">Checks done</div></div>
+    <div class="card stat"><div class="n">${fixed}</div><div class="l">Things fixed</div></div>
+    <div class="card stat"><div class="n">${avg ?? '–'}${avg!=null?'<small style="font-size:14px">m</small>':''}</div><div class="l">Avg per check</div></div>
+  </div>
+  ${tm ? `<p class="hint">On nights you revise you usually spend about <b>${tm} min</b> on checks — the plan adapts to that.</p>` : ''}
+  <h2>Last 14 days</h2>
+  <div class="card">
+    <div class="bars">${counts.map((c,k)=>`<div style="height:${c/max*100}%" title="${fmt(days[k])}: ${c}"></div>`).join('')}</div>
+    <div class="bars-l">${days.map(d=>`<span>${parse(d).getDate()}</span>`).join('')}</div>
+  </div>
+  <h2>How checks went</h2>
+  <div class="card"><div class="row" style="text-align:center">
+    ${Object.keys(rc).map(k => `<div><div class="big-num">${rc[k]}</div><div class="cap">${RATING_LABEL[k]}</div></div>`).join('')}
+  </div></div>
+  <h2>Memory by subject</h2>
+  ${subs.length ? `<div class="list">${subs.map(x=>`<div class="card">
+     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">${chip(x.s)}<small>${x.n} topic${x.n>1?'s':''}${x.ex!=null?` · exam in ${x.ex}d`:''}</small></div>
+     <div class="stages">${x.by.map((c,i)=>c?`<div class="stage lv${i}" style="flex:${c}" title="${STRENGTH[i]}: ${c}"></div>`:'').join('')}</div>
+     <div class="legend">${x.by.map((c,i)=>c?`<span>${STRENGTH[i]} ${c}</span>`:'').join('')}</div></div>`).join('')}</div>`
+   : `<div class="card empty">Add topics with a subject to see a breakdown.</div>`}`;
+}
+
+/* ============ Settings ============ */
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function renderSettings(){
+  const s = db.settings;
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const ht = habitTime();
+  const subs = subjects();
+  return `<div class="settings">
+  ${renderSyncCard()}
+  <div class="card">
+    <b>Study rhythm</b>
+    <p>Tonight's plan is sized to fit the time you have. Late-night study before the day start counts for the previous day.</p>
+    <label>A new day starts at</label>
+    <select id="sDay">${[0,1,2,3,4,5,6,7,8].map(h=>`<option value="${h}" ${h===s.dayStart?'selected':''}>${pad(h)}:00${h===5?' (default)':''}</option>`).join('')}</select>
+    <div class="row">
+      <div><label>Normal night</label><div class="num"><input type="number" id="sBudN" min="10" max="120" step="5" value="${s.budgetNormal}"><span>min</span></div></div>
+      <div><label>Free day</label><div class="num"><input type="number" id="sBudF" min="10" max="120" step="5" value="${s.budgetFree}"><span>min</span></div></div>
+    </div>
+    <label>Free days</label>
+    <div class="presets">${[1,2,3,4,5,6,0].map(d=>`<button data-freeday="${d}" class="${s.freeDays.includes(d)?'on':''}">${DOW[d]}</button>`).join('')}</div>
+    <div class="switch" style="margin-top:10px"><span>Adapt the plan to how long I really spend</span><input type="checkbox" id="sAdapt" ${s.adaptBudget?'checked':''}></div>
+    <div class="switch"><span>Busy mode ${isBusy()?`(until ${fmt(s.busyUntil)})`:''} — 10 min plan, checks only</span><input type="checkbox" id="sBusy" ${isBusy()?'checked':''}></div>
+  </div>
+  <div class="card">
+    <b>Subjects &amp; exams</b>
+    <p>Set an exam date and every topic in that subject gets checked at least once more before it.</p>
+    <div class="subj-list">${subs.map(n => `<div class="subj-row">${chip(n)}<input type="date" data-exam="${esc(n)}" value="${esc(s.subjects?.[n]?.exam||'')}">
+      ${db.topics.some(t=>t.subject===n) ? '' : `<button class="icon-btn" data-delsub="${esc(n)}" title="Remove">${ic('close',16)}</button>`}</div>`).join('') || '<p>No subjects yet.</p>'}</div>
+    <div class="row" style="margin-top:10px"><input type="text" id="newSub" placeholder="Add a subject, e.g. HCI"><button class="btn" data-act="addSub" style="flex:0 0 auto">${ic('plus',15)}Add</button></div>
+  </div>
+  <div class="card">
+    <b>Notifications</b>
+    <p>Status: <b>${perm==='granted'?'Allowed':perm==='denied'?'Blocked in browser settings':perm==='unsupported'?'Not supported in this browser':'Not enabled yet'}</b></p>
+    <div class="switch"><span>Nightly reminder with tonight's plan</span><input type="checkbox" id="sNotify" ${s.notify?'checked':''}></div>
+    <div class="switch"><span>Pick the time from when I usually study${s.autoReminder ? ` — ${ht ? `now <b>${reminderAt()}</b>` : 'learning your habits (needs ~3 nights)'}` : ''}</span><input type="checkbox" id="sAuto" ${s.autoReminder?'checked':''}></div>
+    <label>${s.autoReminder ? 'Fallback time' : 'Reminder time'}</label><input type="time" id="sTime" value="${s.reminderTime}">
+    <p>Browser notifications only show while Revise is open or installed. For a reminder that <b>always</b> arrives, add one nightly calendar event:</p>
+    <div class="row" style="margin-top:8px"><button class="btn" data-act="icsAll">${ic('calendar',16)}Add nightly reminder to calendar (.ics)</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" data-act="testNotif">Send a test notification</button></div>
+  </div>
+  <div class="card">
+    <b>Backup file</b>
+    <p>Download a copy of everything, or restore from a copy.</p>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap">
+      <button class="btn" data-act="export">${ic('download',16)}Export backup</button>
+      <button class="btn" data-act="import">${ic('upload',16)}Import backup</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+  </div>
+  <div class="card">
+    <b>Install the app</b>
+    <p><b>iPhone:</b> open in Safari → Share → <i>Add to Home Screen</i> (needed for notifications on iOS).<br>
+       <b>Android:</b> Chrome menu ⋮ → <i>Install app</i>.<br>
+       <b>Laptop:</b> Chrome/Edge address bar → install icon.</p>
+    <button class="btn ${deferredInstall?'':'hidden'}" id="installBtn" data-act="install">Install Revise</button>
+  </div>
+  <div class="card">
+    <b>Theme</b>
+    <select id="sTheme" style="margin-top:8px">${[['dark','Neon (black)'],['light','Light (white)']].map(([v,l])=>`<option value="${v}" ${v===(s.theme==='light'?'light':'dark')?'selected':''}>${l}</option>`).join('')}</select>
+  </div>
+  <div class="card"><button class="btn danger" data-act="wipe">Delete all data</button></div>
+  </div>`;
+}
+
+/* ============ Modals ============ */
+function openModal(html){
+  $('#modalRoot').innerHTML = `<div class="modal-bg" id="mbg"><div class="modal" role="dialog">${html}</div></div>`;
+  $('#mbg').addEventListener('click', e => { if(e.target.id==='mbg') closeModal(); });
+  const f = $('#modalRoot [autofocus]'); if(f && matchMedia('(min-width:700px)').matches) f.focus();
+}
+function closeModal(){
+  if(!$('#modalRoot').innerHTML) return;
+  $('#modalRoot').innerHTML=''; checkPending = null; runMode = false;
+  if(pendingRender){ pendingRender=false; render(); }
+}
+
+function editTopic(id){
+  const t = id ? getTopic(id) : null;
+  const subs = subjects();
+  openModal(`<h3>${t?'Edit topic':'New topic'}</h3>
+    <label>Subject</label>
+    <input type="text" id="fSub" list="subList" placeholder="e.g. CSO" value="${esc(t?.subject||topicFilter.subject||'')}">
+    <datalist id="subList">${subs.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+    <label>Topic / title</label>
+    <input type="text" id="fTitle" placeholder="e.g. Half & full adders" value="${esc(t?.title||'')}" autofocus>
+    <label>Notes</label>
+    <textarea id="fDesc" placeholder="Key points, slide numbers, links…">${esc(t?.description||'')}</textarea>
+    <label>Check questions <small style="text-transform:none;letter-spacing:0">(optional, one per line)</small></label>
+    <textarea id="fQs" style="min-height:70px" placeholder="e.g. Draw a full adder from two half adders">${esc(t?.prompts||'')}</textarea>
+    <label>Date learned</label>
+    <input type="date" id="fDate" value="${t?.learned||today()}">
+    <p class="hint" id="fPrev"></p>
+    <div class="foot">
+      <button class="btn" data-m="cancel">Cancel</button>
+      <button class="btn primary" data-m="saveTopic" data-id="${t?.id||''}">${t?'Save':'Add topic'}</button>
+    </div>`);
+  const upd = () => {
+    if(t && t.s.reps){ $('#fPrev').textContent = `Next check ${rel(t.s.due).toLowerCase()} (${fmt(t.s.due)}).`; return; }
+    const d = addDays($('#fDate').value || today(), 1);
+    $('#fPrev').textContent = `First quick check: ${fmt(d < today() ? today() : d)}. After that the gap grows as you remember it.`;
+  };
+  $('#fDate').addEventListener('input', upd); upd();
+}
+function saveTopic(id){
+  const title = $('#fTitle').value.trim();
+  if(!title){ toast('Please enter a title'); $('#fTitle').focus(); return; }
+  const subject = $('#fSub').value.trim();
+  const description = $('#fDesc').value.trim();
+  const prompts = $('#fQs').value.trim();
+  const learned = $('#fDate').value || today();
+  if(id){
+    const t = getTopic(id);
+    if(learned !== t.learned && !t.s.reps) t.s.due = addDays(learned, 1);
+    Object.assign(t, {title, subject, description, prompts, learned});
+    toast('Saved');
+  } else {
+    db.topics.push({ id:uid(), title, subject, description, prompts, learned, created:Date.now(),
+      s:{ iv:1, due:addDays(learned, 1), last:null, reps:0, lapses:0 }, checks:[] });
+    toast(`Added — first check ${rel(addDays(learned, 1)).toLowerCase()}`);
+  }
+  save(); closeModal(); render();
+}
+
+function showTopic(id){
+  const t = getTopic(id); if(!t) return;
+  const fx = db.fixes.filter(f => f.topicId===t.id && !f.done);
+  const hist = t.checks.slice().reverse();
+  openModal(`<div style="display:flex;gap:8px;align-items:flex-start">
+      <div style="flex:1"><h3>${esc(t.title)}</h3><div class="meta" style="display:flex;gap:6px;flex-wrap:wrap">${chip(t.subject)}${strengthChip(t)}${examChip(t.subject)}<span class="chip muted">Learned ${fmt(t.learned)}</span></div></div>
+      <button class="icon-btn" data-m="cancel" aria-label="Close">${ic('close')}</button>
+    </div>
+    ${strengthBar(t)}
+    <p style="margin:12px 0 0">${t.archived ? 'Archived — not scheduled.' : `Next check: <b>${t.s.due <= today() ? 'now' : fmt(t.s.due)}</b> <span class="cap">${t.s.due <= today() ? '' : rel(t.s.due)}</span>`}</p>
+    ${t.description ? `<div style="white-space:pre-wrap;margin-top:12px;word-break:break-word">${linkify(esc(t.description))}</div>` : ''}
+    ${t.prompts ? `<div class="cap" style="margin-top:14px">Check questions</div><ol class="qs">${t.prompts.split('\n').filter(s=>s.trim()).map(q=>`<li>${linkify(esc(q))}</li>`).join('')}</ol>` : ''}
+    ${fx.length ? `<div class="cap" style="margin-top:14px">To fix</div><div class="timeline">${fx.map(f=>`<div class="tl"><div class="when" data-fix="${f.id}" style="cursor:pointer">${esc(f.text)}<small>since ${fmt(f.created)}</small></div>
+        <button class="btn small" data-fixdone="${f.id}">${ic('check',14)}Fixed</button></div>`).join('')}</div>` : ''}
+    <div class="cap" style="margin-top:14px">History</div>
+    <div class="timeline">${hist.length ? hist.map((c,k)=>`<div class="tl">
+        <span class="badge ${c.rating==='forgot'||c.rating==='shaky'?'today':'done'}">${ratingLabel(c.rating)}</span>
+        <div class="when">${fmt(c.date)}<small>${c.mins?c.mins+' min':''}${c.note?(c.mins?' · ':'')+esc(c.note):''}</small></div>
+        ${k===0 && c.prev ? `<button class="btn small ghost" data-m="undoCheck" data-id="${t.id}">Undo</button>` : ''}
+      </div>`).join('') : '<p class="hint">No checks yet.</p>'}</div>
+    <div class="foot">
+      <button class="btn danger" data-m="delete" data-id="${t.id}">Delete</button>
+      <button class="btn" data-m="archive" data-id="${t.id}">${t.archived?'Unarchive':'Archive'}</button>
+      <button class="btn" data-m="split" data-id="${t.id}">Split into parts</button>
+      <button class="btn" data-m="studyThis" data-id="${t.id}">${ic('timer',16)}Study this</button>
+      <button class="btn" data-m="edit" data-id="${t.id}">${ic('edit',16)}Edit</button>
+      ${t.archived ? '' : `<button class="btn primary" data-check="${t.id}">Check now</button>`}
+    </div>`);
+}
+const linkify = s => s.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+
+// A heavy lecture becomes a few smaller topics, each checked on its own.
+function splitModal(id){
+  const t = getTopic(id);
+  openModal(`<h3>Split “${esc(t.title)}”</h3>
+    <p class="hint">Heavy lecture? Split it into parts so each check stays quick. One part per line.</p>
+    <textarea id="spParts" placeholder="Analysis procedure&#10;Half & full adder&#10;Parallel adders" autofocus></textarea>
+    <div class="switch"><span>Archive the original topic</span><input type="checkbox" id="spArch" checked></div>
+    <div class="foot"><button class="btn" data-m="cancel">Cancel</button><button class="btn primary" data-m="doSplit" data-id="${t.id}">Split</button></div>`);
+}
+function doSplit(id){
+  const t = getTopic(id);
+  const parts = $('#spParts').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(parts.length < 2){ toast('Enter at least two parts, one per line'); return; }
+  parts.forEach(p => db.topics.push({ id:uid(), title:`${t.title} — ${p}`, subject:t.subject, description:t.description||'', prompts:'',
+    learned:t.learned, created:Date.now(), s:{...t.s}, checks:[] }));
+  if($('#spArch').checked) t.archived = true;
+  save(); closeModal(); render(); toast(`Split into ${parts.length} topics`);
+}
+
+/* ============ Calendar export (.ics) ============ */
+function icsEscape(s){ return String(s||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;'); }
+function fold(line){ // RFC 5545: 75-octet lines
+  const out=[]; while(line.length>73){ out.push(line.slice(0,73)); line=' '+line.slice(73); } out.push(line); return out.join('\r\n');
+}
+// One repeating nightly event: the calendar reminds you, Revise works out what to do.
+function buildIcs(){
+  const [hh,mm] = reminderAt().split(':');
+  const now = new Date(), st = now.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const url = location.origin + location.pathname;
+  const L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Revise//Spaced Repetition//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Revise',
+    'BEGIN:VEVENT', 'UID:revise-nightly@revise', `DTSTAMP:${st}`, `DTSTART:${ymd(now).replace(/-/g,'')}T${hh}${mm}00`,
+    `DURATION:PT${db.settings.budgetNormal}M`, 'RRULE:FREQ=DAILY',
+    fold(`SUMMARY:${icsEscape('Revise — tonight\'s plan')}`),
+    fold(`DESCRIPTION:${icsEscape('Open Revise and press Start here: ' + url)}`), fold(`URL:${url}`),
+    'BEGIN:VALARM','ACTION:DISPLAY',fold(`DESCRIPTION:${icsEscape('Revise — tonight\'s plan')}`),'TRIGGER:PT0M','END:VALARM',
+    'END:VEVENT','END:VCALENDAR'];
+  return L.join('\r\n');
+}
+function download(name, text, type){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function exportIcs(){
+  download('revise-nightly.ics', buildIcs(), 'text/calendar');
+  toast(`Nightly reminder at ${reminderAt()} — open the file to add it to your calendar`);
+}
+
+/* ============ Notifications ============ */
+let swReg = null;
+async function notify(title, body, tag='revise-due', sticky=false){
+  if(!('Notification' in window) || Notification.permission!=='granted') return false;
+  const opts = { body, icon:'icon-192.png', badge:'icon-192.png', tag, renotify:true, requireInteraction:sticky, silent:false, vibrate:[300,120,300] };
+  try{
+    if(swReg){ await swReg.showNotification(title, opts); return true; }
+  }catch(e){}
+  try{ new Notification(title, opts); return true; }catch(e){ return false; }
+}
+async function enableNotif(){
+  if(!('Notification' in window)){ toast('Notifications are not supported here. Use the calendar reminder instead.'); return; }
+  const p = await Notification.requestPermission();
+  if(p==='granted'){ db.settings.notify = true; save(); toast('Reminders enabled'); checkReminder(true); registerPeriodic(); }
+  else toast('Notifications were not allowed');
+  render();
+}
+function dueSummary(){
+  const P = tonightPlan();
+  if(!P.items.length) return null;
+  const names = P.items.slice(0,3).map(i => i.kind==='fix' ? 'fix: '+i.f.text : i.t.title).join(', ');
+  return { title:`Tonight: ${P.items.length} thing${P.items.length>1?'s':''} · ~${P.mins} min`, body: names + (P.items.length>3?` and ${P.items.length-3} more`:'') };
+}
+const toMin = hm => { const [h,m] = hm.split(':').map(Number); return ((h - dayStartH + 24) % 24) * 60 + m; };
+// Fires once per study day, after the reminder time, while the app is open/opened.
+function checkReminder(force){
+  if(!db.settings.notify) return;
+  const td = today();
+  const after = minsAfterDayStart(new Date()) >= toMin(reminderAt());
+  if(!force && (!after || db.settings.lastNotified === td)) return;
+  const s = dueSummary();
+  if(s){ notify(s.title, s.body); db.settings.lastNotified = td; save(); }
+}
+async function registerPeriodic(){
+  try{
+    if(swReg && 'periodicSync' in swReg){
+      const st = await navigator.permissions.query({name:'periodic-background-sync'});
+      if(st.state==='granted') await swReg.periodicSync.register('revise-daily', {minInterval: 12*60*60*1000});
+    }
+  }catch(e){}
+}
+// Share tonight's plan with the service worker so background checks can notify.
+async function syncToSW(){
+  try{
+    const cache = await caches.open('revise-me-data');
+    const td = today();
+    const pend = tonightPlan().items.map(i => ({due:td, title: i.kind==='fix' ? 'fix: '+i.f.text : i.t.title}));
+    await cache.put('/__revise_due.json', new Response(JSON.stringify({pend, notify:db.settings.notify, time:reminderAt(), dayStart:dayStartH, last:db.settings.lastNotified})));
+  }catch(e){}
+}
+function updateBadge(){
+  const n = tonightPlan().items.length;
+  try{ if('setAppBadge' in navigator){ n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } }catch(e){}
+  document.title = n ? `(${n}) Revise` : 'Revise — Spaced Repetition';
+  syncToSW();
+}
+
+/* ============ Events ============ */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-tab],[data-act],[data-open],[data-check],[data-fix],[data-fixgo],[data-fixdone],[data-m],[data-rate],[data-cal],[data-day],[data-freeday],[data-delsub]');
+  if(!el) return;
+  const d = el.dataset;
+  if(d.tab){ tab = d.tab; render(); scrollTo(0,0); return; }
+  if(d.check){ e.stopPropagation(); checkModal(d.check); return; }
+  if(d.rate){ rateCheck(d.id, d.rate); return; }
+  if(d.fixgo){ e.stopPropagation(); startFix(d.fixgo); return; }
+  if(d.fixdone){ e.stopPropagation();
+    if(runMode){ markFixed(d.fixdone); runNext(); return; }
+    closeModal(); fixDone(d.fixdone); return; }
+  if(d.fix){ fixModal(d.fix); return; }
+  if(d.open){ showTopic(d.open); return; }
+  if(d.cal!=null){
+    if(d.cal==='0'){ const n=parse(today()); calMonth=new Date(n.getFullYear(), n.getMonth(),1); calSel=today(); }
+    else calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth()+(+d.cal), 1);
+    render(); return;
+  }
+  if(d.day){ calSel = d.day; const p=parse(d.day); if(p.getMonth()!==calMonth.getMonth()) calMonth=new Date(p.getFullYear(),p.getMonth(),1); render(); return; }
+  if(d.freeday!=null){
+    const n = +d.freeday, s = db.settings;
+    s.freeDays = s.freeDays.includes(n) ? s.freeDays.filter(x=>x!==n) : [...s.freeDays, n].sort();
+    save(); render(); return;
+  }
+  if(d.delsub){ delete db.settings.subjects[d.delsub]; db.settings.subjects = {...db.settings.subjects}; save(); render(); return; }
+  if(d.m){
+    const t = d.id && getTopic(d.id);
+    if(d.m==='cancel') closeModal();
+    if(d.m==='ckSave') finishCheck($('#ckMiss').value.trim());
+    if(d.m==='ckSkip') finishCheck('');
+    if(d.m==='runNext') runNext();
+    if(d.m==='undoCheck'){
+      if(undoCheck(d.id)){ const wasRun = runMode; runMode = false; closeModal(); render(); toast('Check undone');
+        if(wasRun){ runMode = true; checkModal(d.id); } }
+    }
+    if(d.m==='fixDel'){ db.fixes = db.fixes.filter(f => f.id!==d.id); save(); closeModal(); render(); toast('Removed from Fix list'); }
+    if(d.m==='studyThis'){
+      if(anyRunning()){ toast('A timer is already running'); }
+      else { timer.subject = t.subject||''; timer.topicId = t.id; timer.fixId = ''; saveTimer(); }
+      closeModal(); tab='focus'; render(); scrollTo(0,0);
+    }
+    if(d.m==='saveTopic') saveTopic(d.id);
+    if(d.m==='edit') editTopic(d.id);
+    if(d.m==='split') splitModal(d.id);
+    if(d.m==='doSplit') doSplit(d.id);
+    if(d.m==='archive'){ t.archived = !t.archived; save(); closeModal(); render(); toast(t.archived?'Archived':'Restored'); }
+    if(d.m==='delete' && confirm(`Delete "${t.title}"? This cannot be undone.`)){
+      db.topics = db.topics.filter(x=>x.id!==t.id); db.log = db.log.filter(l=>l.topicId!==t.id); db.fixes = db.fixes.filter(f=>f.topicId!==t.id);
+      save(); closeModal(); render(); toast('Deleted');
+    }
+    return;
+  }
+  if(d.act){
+    const a = d.act, s = db.settings;
+    if(a==='add') editTopic();
+    if(a==='startRun'){ runMode = true; runNext(); }
+    if(a==='more'){ extraPlan++; render(); }
+    if(a==='busy'){ s.busyUntil = addDays(today(), 6); save(); render(); toast(`Busy mode until ${fmt(s.busyUntil)} — just the essentials`, () => { s.busyUntil = null; save(); render(); }); }
+    if(a==='unbusy'){ s.busyUntil = null; save(); render(); toast('Back to normal plans'); }
+    if(a==='enableNotif') enableNotif();
+    if(a==='dismissNotif'){ s.dismissedNotif = true; save(); render(); }
+    if(a==='testNotif'){ if(Notification?.permission==='granted') notify('Revise test', dueSummary()?.body || 'Notifications are working!'); else enableNotif(); }
+    if(a==='icsAll') exportIcs();
+    if(a==='addSub'){
+      const v = $('#newSub').value.trim(); if(!v) return;
+      s.subjects = {...s.subjects, [v]: s.subjects[v] || {exam:''}}; save(); render(); toast(`Added ${v}`);
+    }
+    if(a==='export') download(`revise-backup-${today()}.json`, JSON.stringify(db, null, 2), 'application/json');
+    if(a==='import') $('#importFile').click();
+    if(a==='install' && deferredInstall){ deferredInstall.prompt(); deferredInstall = null; }
+    if(a==='wipe' && confirm(sync.token ? 'Delete ALL topics and study records? Sync is on, so they will be deleted on your other devices too.' : 'Delete ALL topics and history on this device?')){ db = normalize({}); save(); render(); toast('All data deleted'); }
+  }
+});
+document.addEventListener('input', e => {
+  if(e.target.id==='q'){ topicFilter.q = e.target.value; const pos=e.target.selectionStart; render(); const q=$('#q'); q.focus(); q.setSelectionRange(pos,pos); }
+});
+const clampNum = (v, lo, hi, dflt) => { v = Math.round(+v); return Number.isFinite(v) && v>0 ? Math.min(hi, Math.max(lo, v)) : dflt; };
+document.addEventListener('change', async e => {
+  const id = e.target.id, s = db.settings;
+  if(id==='fs'){ topicFilter.subject = e.target.value; render(); }
+  if(id==='fstate'){ topicFilter.state = e.target.value; render(); }
+  if(id==='sNotify'){ if(e.target.checked){ await enableNotif(); } else { s.notify=false; save(); render(); } }
+  if(id==='sAuto'){ s.autoReminder = e.target.checked; s.lastNotified=null; save(); render(); }
+  if(id==='sTime'){ s.reminderTime = e.target.value || '23:00'; s.lastNotified=null; save(); toast('Reminder time saved'); }
+  if(id==='sDay'){ s.dayStart = +e.target.value; save(); render(); }
+  if(id==='sBudN'){ s.budgetNormal = clampNum(e.target.value, 10, 120, 20); save(); render(); }
+  if(id==='sBudF'){ s.budgetFree = clampNum(e.target.value, 10, 120, 45); save(); render(); }
+  if(id==='sAdapt'){ s.adaptBudget = e.target.checked; save(); render(); }
+  if(id==='sBusy'){ s.busyUntil = e.target.checked ? addDays(today(), 6) : null; save(); render(); }
+  if(e.target.dataset.exam!=null){ const n = e.target.dataset.exam; s.subjects = {...s.subjects, [n]:{...(s.subjects[n]||{}), exam:e.target.value}}; save(); toast(e.target.value ? `${n} exam: ${fmt(e.target.value)}` : 'Exam date cleared'); }
+  if(id==='sTheme'){ s.theme = e.target.value; save(); applyTheme(); }
+  if(id==='importFile' && e.target.files[0]){
+    try{
+      const d = JSON.parse(await e.target.files[0].text());
+      if(!Array.isArray(d.topics)) throw 0;
+      const merge = db.topics.length && confirm('Merge with the topics on this device?\nOK = merge, Cancel = replace everything');
+      if(merge){
+        const n = normalize(d);
+        const have = new Set(db.topics.map(t=>t.id));
+        n.topics.forEach(t => { if(have.has(t.id)){ const i=db.topics.findIndex(x=>x.id===t.id); db.topics[i]=t; } else db.topics.push(t); });
+        const add = (key) => { const h = new Set(db[key].map(x=>x.id)); n[key].forEach(x => { if(!h.has(x.id)) db[key].push(x); }); };
+        add('log'); add('sessions'); add('fixes');
+      } else {
+        db = normalize(d);
+      }
+      save(); render(); toast(`Imported ${d.topics.length} topics`);
+    }catch(err){ toast('That file is not a valid Revise backup'); }
+    e.target.value='';
+  }
+});
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape') closeModal();
+  if(e.key==='Enter' && (e.ctrlKey||e.metaKey) && $('#fTitle')) $('[data-m="saveTopic"]').click();
+  if(e.key==='Enter' && e.target.id==='ckMiss'){ e.preventDefault(); $('[data-m="ckSave"]').click(); }
+  if(e.key==='n' && !$('#modalRoot').innerHTML && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){ e.preventDefault(); editTopic(); }
+});
+$('#fab').onclick = () => editTopic();
+$('#themeBtn').onclick = () => { db.settings.theme = db.settings.theme==='light' ? 'dark' : 'light'; save(); applyTheme(); if(tab==='settings') render(); };
+function applyTheme(){
+  const light = db.settings.theme === 'light';
+  if(light) document.documentElement.dataset.theme = 'light'; else delete document.documentElement.dataset.theme;
+  document.querySelector('meta[name=theme-color]').content = light ? '#ffffff' : '#000000';
+}
+
+/* ============ Focus (Pomodoro) ============ */
+const TKEY = 'revise-me.timer';
+const TIMER_BASE = {phase:'study', running:false, endAt:0, remaining:null, total:null, round:1, sessStart:0, subject:'', topicId:'', note:'', fixId:''};
+let timer = loadTimer();
+function loadTimer(){
+  try{ return {...TIMER_BASE, ...JSON.parse(localStorage.getItem(TKEY)||'{}')}; }catch(e){ return {...TIMER_BASE}; }
+}
+function saveTimer(){ try{ localStorage.setItem(TKEY, JSON.stringify(timer)); }catch(e){} armClock(); }
+const phaseMin = p => p==='study' ? db.focus.study : p==='long' ? db.focus.longBrk : db.focus.brk;
+const phaseName = p => p==='study' ? 'Focus' : p==='long' ? 'Long break' : 'Short break';
+const isActive = () => timer.remaining != null; // a phase has been started (running or paused)
+const totalMs = () => timer.total ?? phaseMin(timer.phase)*60000;
+const remainingMs = () => timer.running ? Math.max(0, timer.endAt - Date.now()) : (timer.remaining ?? totalMs());
+const clock = ms => { const s = Math.ceil(ms/1000); return `${pad(Math.floor(s/60))}:${pad(s%60)}`; };
+const fmtMin = m => { m = Math.round(m); return m < 60 ? `${m}m` : `${Math.floor(m/60)}h${m%60 ? ' '+(m%60)+'m' : ''}`; };
+const hm = ts => new Date(ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+let audioCtx = null, chimeEl = null, chimePrimed = false;
+// A ~2.5 s alarm (two rounds of three rising tones), generated as a WAV so it plays through a normal <audio> element
+function chimeUrl(){
+  const sr = 22050, n = Math.round(sr*2.6), buf = new ArrayBuffer(44+n*2), v = new DataView(buf);
+  const str = (o, t) => [...t].forEach((c, k) => v.setUint8(o+k, c.charCodeAt(0)));
+  str(0,'RIFF'); v.setUint32(4,36+n*2,true); str(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); str(36,'data'); v.setUint32(40,n*2,true);
+  const notes = [[0,660],[.22,880],[.44,1320],[1.3,660],[1.52,880],[1.74,1320]];
+  for(let i=0;i<n;i++){
+    const t = i/sr; let x = 0;
+    for(const [st,f] of notes){ const d = t-st; if(d>=0 && d<.8){ const env = Math.min(1,d/.01)*Math.exp(-d*5); x += env*(Math.sin(2*Math.PI*f*d)*.7 + Math.sin(4*Math.PI*f*d)*.2); } }
+    v.setInt16(44+i*2, Math.max(-1,Math.min(1,x*.45))*32767, true);
+  }
+  return URL.createObjectURL(new Blob([buf], {type:'audio/wav'}));
+}
+// Browsers only allow sound after the user has interacted, so "unlock" the alarm on the first tap/click.
+function primeChime(){
+  try{
+    audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+  }catch(e){}
+  if(chimePrimed) return;
+  try{
+    chimeEl ||= Object.assign(new Audio(chimeUrl()), {preload:'auto'});
+    chimeEl.muted = true;
+    chimeEl.play().then(() => { chimeEl.pause(); chimeEl.currentTime = 0; chimeEl.muted = false; chimePrimed = true; }).catch(() => { chimeEl.muted = false; });
+  }catch(e){}
+}
+['pointerdown','keydown','touchend'].forEach(ev => addEventListener(ev, primeChime, {capture:true, passive:true}));
+function webChime(){
+  try{
+    audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();
+    audioCtx.resume?.();
+    [0,.22,.44,1.3,1.52,1.74].forEach((t, k) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = [660,880,1320][k%3]; o.type = 'sine';
+      g.gain.setValueAtTime(.0001, audioCtx.currentTime+t);
+      g.gain.exponentialRampToValueAtTime(.4, audioCtx.currentTime+t+.01);
+      g.gain.exponentialRampToValueAtTime(.0001, audioCtx.currentTime+t+.7);
+      o.connect(g).connect(audioCtx.destination); o.start(audioCtx.currentTime+t); o.stop(audioCtx.currentTime+t+.75);
+    });
+  }catch(e){}
+}
+function chime(){
+  if(!db.focus.sound) return;
+  try{
+    chimeEl ||= Object.assign(new Audio(chimeUrl()), {preload:'auto'});
+    chimeEl.muted = false; chimeEl.volume = 1; chimeEl.currentTime = 0;
+    chimeEl.play().catch(webChime);
+  }catch(e){ webChime(); }
+  try{ navigator.vibrate?.([300,120,300,120,300]); }catch(e){}
+}
+// Flash the tab title until the user comes back, so a hidden tab is noticeable
+let flashT = null;
+function flashTitle(msg){
+  clearInterval(flashT); if(!document.hidden) return;
+  let on = false;
+  flashT = setInterval(() => {
+    if(!document.hidden){ clearInterval(flashT); updateBadge(); return; }
+    on = !on; document.title = on ? msg : 'Revise';
+  }, 1000);
+}
+
+/* Web Worker clock: timers in background tabs are slowed down (up to 1 min late) on laptops,
+   but worker timers are not, so the end of a session is caught on time. */
+let clockWorker = null;
+function armClock(){
+  try{
+    if(!clockWorker){
+      clockWorker = new Worker(URL.createObjectURL(new Blob(["let t=null;onmessage=e=>{clearTimeout(t);if(e.data>0)t=setTimeout(()=>postMessage(1),e.data)}"], {type:'text/javascript'})));
+      clockWorker.onmessage = () => checkTimers();
+    }
+    let at = 0;
+    if(isWatch()){ const s = sw(), r = db.focus.swRemind; if(s.running && r) at = Date.now() + ((s.reminded+1)*r*60000 - swElapsed()); }
+    else if(timer.running) at = timer.endAt;
+    clockWorker.postMessage(at ? Math.max(1, at - Date.now() + 25) : 0);
+  }catch(e){}
+}
+
+function startPause(){
+  primeChime();
+  if('Notification' in window && Notification.permission==='default') Notification.requestPermission().then(() => { if(tab==='focus') render(); });
+  if(timer.running){ // pause
+    timer.remaining = Math.max(0, timer.endAt - Date.now()); timer.running = false;
+  } else {
+    if(!isActive()){ timer.total = phaseMin(timer.phase)*60000; timer.remaining = timer.total; }
+    if(timer.phase==='study' && !timer.sessStart) timer.sessStart = Date.now();
+    timer.endAt = Date.now() + timer.remaining; timer.running = true;
+  }
+  saveTimer(); updateTimerUI(); nowPlayingFromGesture();
+}
+/* ---------- Stopwatch (count-up) mode ---------- */
+const isWatch = () => timer.mode === 'watch';
+const sw = () => (timer.sw ||= { running:false, startedAt:0, accum:0, sessStart:0, reminded:0 });
+const swElapsed = () => { const s = sw(); return s.accum + (s.running ? Date.now() - s.startedAt : 0); };
+const swActive = () => sw().running || sw().accum > 0;
+const anyRunning = () => isWatch() ? sw().running : timer.running;
+const hms = ms => { const t = Math.floor(ms/1000), h = Math.floor(t/3600), m = Math.floor(t/60)%60, x = t%60; return h ? `${h}:${pad(m)}:${pad(x)}` : `${pad(m)}:${pad(x)}`; };
+function primaryToggle(){ isWatch() ? swToggle() : startPause(); }
+function swToggle(){
+  primeChime();
+  const s = sw();
+  if(s.running){ s.accum += Date.now() - s.startedAt; s.running = false; }
+  else { if(!s.sessStart) s.sessStart = Date.now(); s.startedAt = Date.now(); s.running = true; }
+  saveTimer(); updateTimerUI(); nowPlayingFromGesture();
+}
+function swResetState(){ timer.sw = { running:false, startedAt:0, accum:0, sessStart:0, reminded:0 }; saveTimer(); }
+function swSave(){
+  const s = sw(), ms = swElapsed();
+  if(ms < 60000){ toast('Less than a minute so far — nothing to save yet'); return; }
+  if(ms > 8*3600e3 && !confirm(`The stopwatch shows ${fmtMin(ms/60000)}. Save all of it?\n(You can edit the minutes in Study records afterwards.)`)) return;
+  const rec = recordSession(ms, Date.now(), true);
+  if(rec){ rec.start = s.sessStart || rec.start; rec.stopwatch = true; save(); }
+  swResetState();
+  const fix = timer.fixId && db.fixes.find(f => f.id === timer.fixId && !f.done);
+  if(timer.fixId){ timer.fixId = ''; if(timer.note.startsWith('Fix: ')) timer.note = ''; saveTimer(); }
+  if(fix && rec && confirm(`Saved ${fmtMin(rec.minutes)}. Is “${fix.text}” fixed now?\nOK = mark fixed (quick check tomorrow)`)) markFixed(fix.id);
+  render();
+  if(rec) toast(`Saved — ${fmtMin(rec.minutes)} studied`, () => { db.sessions = db.sessions.filter(x => x.id !== rec.id); save(); render(); });
+}
+function swDiscard(){
+  if(swElapsed() >= 60000 && !confirm(`Discard ${fmtMin(swElapsed()/60000)} without saving?`)) return;
+  swResetState();
+  if(timer.fixId){ timer.fixId = ''; if(timer.note.startsWith('Fix: ')) timer.note = ''; saveTimer(); }
+  render();
+}
+// Optional "you've been studying for X" reminders during long stopwatch sessions
+function checkSwRemind(){
+  const s = sw(), r = db.focus.swRemind;
+  if(!s.running || !r) return;
+  const n = Math.floor(swElapsed() / (r*60000));
+  if(n > s.reminded){
+    s.reminded = n; saveTimer(); chime();
+    notifyFocus(`${fmtMin(n*r)} of studying`, 'Nice work. A short break helps you remember more — or keep going, the stopwatch is still running.');
+  }
+}
+function checkTimers(){
+  if(isWatch()) checkSwRemind();
+  else if(timer.running && Date.now() >= timer.endAt) finishPhase(timer.endAt);
+}
+function studiedMs(){ return timer.phase==='study' && isActive() ? totalMs() - remainingMs() : 0; }
+function recordSession(ms, end, completed){
+  const minutes = Math.round(ms/60000);
+  if(minutes < 1) return null;
+  const t = timer.topicId && getTopic(timer.topicId);
+  const s = { id:uid(), start: timer.sessStart || end - ms, end, minutes,
+    subject: timer.subject.trim(), topicId: t ? t.id : '', topicTitle: t ? t.title : '', note: timer.note.trim(), completed };
+  db.sessions.push(s); save();
+  return s;
+}
+function setPhase(phase, autorun){
+  timer.phase = phase; timer.total = phaseMin(phase)*60000;
+  timer.sessStart = 0;
+  if(autorun){ timer.remaining = timer.total; timer.endAt = Date.now()+timer.total; timer.running = true; if(phase==='study') timer.sessStart = Date.now(); }
+  else { timer.remaining = null; timer.total = null; timer.running = false; }
+  saveTimer();
+}
+// Called when the countdown reaches zero (also on load if it finished while the app was closed)
+function finishPhase(at){
+  const stale = Date.now() - at > 60000;
+  const auto = db.focus.autoStart && !stale;
+  if(timer.phase==='study'){
+    const s = recordSession(totalMs(), at, true);
+    const long = timer.round % db.focus.longEvery === 0;
+    setPhase(long ? 'long' : 'break', auto);
+    chime();
+    notifyFocus('Focus session done', `${s ? fmtMin(s.minutes)+' recorded. ' : ''}Time for a ${phaseMin(timer.phase)} min ${long?'long ':''}break.`);
+  } else {
+    timer.round = timer.phase==='long' ? 1 : timer.round + 1;
+    setPhase('study', auto);
+    chime();
+    notifyFocus('Break is over', `Ready for ${db.focus.study} more minutes of focus?`);
+  }
+  if(tab==='focus') render(); else updateTimerUI();
+}
+function notifyFocus(title, body){
+  if(document.visibilityState==='visible') toast(title + ' — ' + body);
+  notify(title, body, 'revise-focus', true);
+  flashTitle('⏰ ' + title);
+}
+function skipPhase(){
+  if(timer.phase==='study'){
+    const ms = studiedMs();
+    const s = ms >= 60000 ? recordSession(ms, Date.now(), false) : null;
+    const long = timer.round % db.focus.longEvery === 0;
+    setPhase(long ? 'long' : 'break', false);
+    toast(s ? `Recorded ${fmtMin(s.minutes)} · break next` : 'Skipped to break');
+  } else {
+    timer.round = timer.phase==='long' ? 1 : timer.round + 1;
+    setPhase('study', false);
+    toast('Break skipped');
+  }
+  render();
+}
+function stopTimer(){
+  const ms = studiedMs();
+  if(ms >= 60000){
+    const s = recordSession(ms, Date.now(), false);
+    if(s) toast(`Stopped — ${fmtMin(s.minutes)} recorded`, () => { db.sessions = db.sessions.filter(x=>x.id!==s.id); save(); render(); });
+  }
+  timer.round = 1; setPhase('study', false); render();
+}
+
+function updateTimerUI(){
+  if(isWatch()){
+    const e = swElapsed(), s = sw();
+    if(s.running) document.title = `${hms(e)} · Stopwatch`;
+    const el = $('#tTime'); if(!el) return;
+    el.textContent = hms(e); el.style.fontSize = e >= 36e6 ? '34px' : e >= 3600e3 ? '40px' : '';
+    $('#tPhase').textContent = s.running ? 'Studying' : swActive() ? 'Paused' : 'Stopwatch';
+    $('#tProg').style.strokeDashoffset = 2*Math.PI*110 * (1 - (e % 3600e3)/3600e3);
+    $('#tRing').classList.remove('brk');
+    $('#tStart').innerHTML = s.running ? ic('pause',16)+'Pause' : swActive() ? ic('play',16)+'Resume' : ic('play',16)+'Start';
+    $('#swSave').disabled = e < 60000; $('#swReset').disabled = !swActive();
+    return;
+  }
+  const rem = remainingMs(), tot = totalMs();
+  if(timer.running) document.title = `${clock(rem)} · ${phaseName(timer.phase)}`;
+  const el = $('#tTime'); if(!el) return;
+  el.textContent = clock(rem);
+  $('#tPhase').textContent = phaseName(timer.phase) + (isActive() && !timer.running ? ' · paused' : '');
+  const C = 2*Math.PI*110;
+  $('#tProg').style.strokeDashoffset = C * (1 - rem/tot);
+  $('#tRing').classList.toggle('brk', timer.phase!=='study');
+  $('#tStart').innerHTML = timer.running ? ic('pause',16)+'Pause' : isActive() ? ic('play',16)+'Resume' : ic('play',16)+'Start';
+  $('#tStop').disabled = !isActive() && timer.round===1 && timer.phase==='study';
+}
+
+/* --- records filtering --- */
+let recF = { q:'', subject:'', range:'7', sort:'new', selecting:false, sel:new Set() };
+function filteredSessions(){
+  let list = db.sessions.slice();
+  if(recF.range !== 'all'){
+    const from = recF.range==='today' ? today() : addDays(today(), -(+recF.range - 1));
+    list = list.filter(s => dayOf(s.start) >= from);
+  }
+  if(recF.subject) list = list.filter(s => (s.subject||'') === (recF.subject==='__none' ? '' : recF.subject));
+  const q = recF.q.trim().toLowerCase();
+  if(q) list = list.filter(s => `${s.subject} ${s.topicTitle} ${s.note}`.toLowerCase().includes(q));
+  const by = {
+    new:(a,b)=>b.start-a.start, old:(a,b)=>a.start-b.start,
+    long:(a,b)=>b.minutes-a.minutes, short:(a,b)=>a.minutes-b.minutes,
+    subject:(a,b)=>(a.subject||'~').localeCompare(b.subject||'~') || b.start-a.start
+  };
+  return list.sort(by[recF.sort]);
+}
+function sessionSubjects(){ return [...new Set([...subjects(), ...db.sessions.map(s=>s.subject).filter(Boolean)])].sort((a,b)=>a.localeCompare(b)); }
+function topicOptions(subject, selected){
+  const pool = db.topics.filter(t => !t.archived || t.id===selected);
+  const match = subject ? pool.filter(t => t.subject===subject) : [];
+  const list = match.length ? match : pool;
+  return `<option value="">— none —</option>` + list.map(t => `<option value="${t.id}" ${t.id===selected?'selected':''}>${esc(t.title)}${!match.length && t.subject ? ' ('+esc(t.subject)+')' : ''}</option>`).join('');
+}
+const minutesOn = d => db.sessions.filter(s => dayOf(s.start)===d).reduce((a,s)=>a+s.minutes, 0);
+
+function alertStatus(){
+  const p = 'Notification' in window ? Notification.permission : 'unsupported';
+  const msg = p==='granted' ? 'Pop-up notifications are on.'
+    : p==='denied' ? 'Notifications are blocked for this site. Click the lock / settings icon left of the address bar → Notifications → Allow, then reload.'
+    : p==='unsupported' ? 'This browser can\'t show notifications — the sound will still play.'
+    : 'Pop-up notifications are off.';
+  return `<div style="margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:13px">
+    <div style="color:var(--muted)">${msg}${p==='granted' ? ' If you still don\'t see them, check that your computer allows notifications from your browser (Windows: Settings → Notifications; Mac: System Settings → Notifications) and that Do Not Disturb / Focus is off.' : ''}</div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap">
+      ${p==='default' ? `<button class="btn small primary" data-f="allowNotif">${ic('bell',15)}Turn on notifications</button>` : ''}
+      <button class="btn small" data-f="testAlert">${ic('bell',15)}Test alert</button>
+    </div></div>`;
+}
+function renderFocus(){
+  const f = db.focus, td = today();
+  const C = 2*Math.PI*110;
+  const todayMin = minutesOn(td), todayN = db.sessions.filter(s=>dayOf(s.start)===td).length;
+  const days = [...Array(7)].map((_,k) => addDays(td, k-6));
+  const mins = days.map(minutesOn); const max = Math.max(1, ...mins);
+  const weekMin = mins.reduce((a,b)=>a+b,0);
+  let streakD = 0, d = todayMin ? td : addDays(td,-1); while(minutesOn(d) > 0){ streakD++; d = addDays(d,-1); }
+  const preset = (key, vals) => vals.map(v => `<button data-f="preset" data-k="${key}" data-v="${v}" class="${f[key]===v?'on':''}">${v}m</button>`).join('');
+  const subs = sessionSubjects();
+  return `
+  <div class="focus-grid">
+    <div class="card timer">
+      <div class="seg"><button data-f="mode" data-v="pomo" class="${isWatch()?'':'on'}">Pomodoro</button><button data-f="mode" data-v="watch" class="${isWatch()?'on':''}">Stopwatch</button></div>
+      <div class="ring" id="tRing">
+        <svg viewBox="0 0 240 240"><circle class="track" cx="120" cy="120" r="110"/><circle class="prog" id="tProg" cx="120" cy="120" r="110" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg>
+        <div class="center"><div class="phase" id="tPhase"></div><div class="time" id="tTime"></div>
+          <div class="rounds ${isWatch()?'hidden':''}">${[...Array(f.longEvery)].map((_,k)=>`<i class="${k < timer.round - (timer.phase==='study'?1:0) ? 'on':''}"></i>`).join('')}</div></div>
+      </div>
+      <div class="ctrls">
+        <button class="btn primary big" id="tStart" data-f="start"></button>
+      </div>
+      <div class="ctrls">${isWatch() ? `
+        <button class="btn small" id="swSave" data-f="swSave">${ic('check',15)}Finish &amp; save</button>
+        <button class="btn small" id="swReset" data-f="swReset">${ic('trash',15)}Discard</button>` : `
+        <button class="btn small" data-f="skip">${ic('skip',15)}${timer.phase==='study'?'Skip to break':'Skip break'}</button>
+        <button class="btn small" id="tStop" data-f="stop">${ic('stop',15)}Stop</button>`}
+        <button class="btn small" data-f="pip" title="Float the timer over other apps">${ic('pip',15)}Pop out</button>
+      </div>
+      ${isWatch() ? `<p style="margin:0;font-size:12px;color:var(--muted);text-align:center">Counts up with no limit. Paused time isn't counted. Press <b>Finish &amp; save</b> to add it to your study records.</p>` : ''}
+      <div style="width:100%">
+        <label>Subject</label>
+        <input type="text" id="fcSub" list="fcSubList" placeholder="What are you studying?" value="${esc(timer.subject)}">
+        <datalist id="fcSubList">${subs.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+        <label>Topic (optional)</label>
+        <select id="fcTopic">${topicOptions(timer.subject, timer.topicId)}</select>
+        <label>Note (optional)</label>
+        <input type="text" id="fcNote" placeholder="e.g. past paper Q1–5" value="${esc(timer.note)}">
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><b>Today</b><small style="color:var(--muted);display:flex;align-items:center;gap:4px">${ic('flame',14)}${streakD} day streak</small></div>
+        <div class="row" style="margin-top:8px">
+          <div><div style="font-size:24px;font-weight:700">${fmtMin(todayMin)}</div><small style="color:var(--muted)">focused · ${todayN} session${todayN===1?'':'s'}</small></div>
+          <div><div style="font-size:24px;font-weight:700">${fmtMin(weekMin)}</div><small style="color:var(--muted)">last 7 days</small></div>
+        </div>
+        <div class="goal"><div style="width:${Math.min(100, todayMin/f.goal*100)}%"></div></div>
+        <small style="color:var(--muted)">Daily goal: ${fmtMin(todayMin)} / ${fmtMin(f.goal)}${todayMin>=f.goal?' ':''}</small>
+        <div class="bars" style="height:70px">${mins.map((m,k)=>`<div style="height:${m/max*100}%;${days[k]===td?'':'opacity:.55'}" title="${fmt(days[k])}: ${fmtMin(m)}"></div>`).join('')}</div>
+        <div class="bars-l">${days.map(x=>`<span>${parse(x).toLocaleDateString(undefined,{weekday:'narrow'})}</span>`).join('')}</div>
+      </div>
+      <div class="card">
+        <b>${isWatch() ? 'Stopwatch settings' : 'Timer settings'}</b>
+        ${isWatch() ? `
+        <label>Remind me to take a break every</label>
+        <div class="presets">${[[0,'Off'],[30,'30m'],[45,'45m'],[60,'1h'],[90,'1h 30m'],[120,'2h']].map(([v,l])=>`<button data-f="preset" data-k="swRemind" data-v="${v}" class="${f.swRemind===v?'on':''}">${l}</button>`).join('')}</div>
+        <p style="font-size:12px;color:var(--muted);margin:6px 0 0">The stopwatch keeps running — this is just a gentle nudge.</p>` : `
+        <label>Focus length</label>
+        <div class="num"><input type="number" id="fStudy" min="1" max="240" value="${f.study}"><span>minutes</span></div>
+        <div class="presets">${preset('study',[15,25,30,45,50,60,90])}</div>
+        <label>Break length</label>
+        <div class="num"><input type="number" id="fBrk" min="1" max="120" value="${f.brk}"><span>minutes</span></div>
+        <div class="presets">${preset('brk',[5,10,15,20])}</div>
+        <div class="row">
+          <div><label>Long break</label><div class="num"><input type="number" id="fLong" min="1" max="120" value="${f.longBrk}"><span>min</span></div></div>
+          <div><label>Long break after</label><div class="num"><input type="number" id="fEvery" min="1" max="12" value="${f.longEvery}"><span>sessions</span></div></div>
+        </div>`}
+        <label>Daily goal</label>
+        <div class="num"><input type="number" id="fGoal" min="5" max="1440" step="5" value="${f.goal}"><span>minutes</span></div>
+        <div class="switch ${isWatch()?'hidden':''}" style="margin-top:10px"><span>Auto-start the next session / break</span><input type="checkbox" id="fAuto" ${f.autoStart?'checked':''}></div>
+        <div class="switch"><span>Sound &amp; vibration when time's up</span><input type="checkbox" id="fSound" ${f.sound?'checked':''}></div>
+        ${alertStatus()}
+        <div class="switch"><span>Show timer on lock screen &amp; notification bar<br><small style="color:var(--muted)">Keeps the timer alive when you leave the app</small></span><input type="checkbox" id="fNow" ${f.nowPlaying?'checked':''}></div>
+        <label>Background sound while timing</label>
+        <select id="fNoise">${[['silent','Silent'],['white','White noise'],['pink','Soft noise (rain-like)'],['brown','Brown noise (deep)']].map(([v,l])=>`<option value="${v}" ${f.noise===v?'selected':''}>${l}</option>`).join('')}</select>
+        ${isActive() ? '<p style="font-size:12px;color:var(--muted);margin:6px 0 0">New lengths apply from the next session.</p>' : ''}
+      </div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;margin:22px 0 10px;flex-wrap:wrap">
+    <h2 style="margin:0;flex:1">Study records</h2>
+    <button class="btn small" data-f="add">${ic('plus',15)}Add</button>
+    <button class="btn small" data-f="select">${recF.selecting?'Done':ic('select',15)+'Select'}</button>
+    <button class="btn small" data-f="csv">${ic('download',15)}CSV</button>
+  </div>
+  <div class="toolbar">
+    <input type="search" id="rq" placeholder="Search subject, topic, note…" value="${esc(recF.q)}">
+    <select id="rSub"><option value="">All subjects</option><option value="__none" ${recF.subject==='__none'?'selected':''}>No subject</option>${subs.map(s=>`<option ${s===recF.subject?'selected':''}>${esc(s)}</option>`).join('')}</select>
+    <select id="rRange">${[['today','Today'],['7','Last 7 days'],['30','Last 30 days'],['90','Last 90 days'],['all','All time']].map(([v,l])=>`<option value="${v}" ${v===recF.range?'selected':''}>${l}</option>`).join('')}</select>
+    <select id="rSort">${[['new','Newest first'],['old','Oldest first'],['long','Longest first'],['short','Shortest first'],['subject','By subject']].map(([v,l])=>`<option value="${v}" ${v===recF.sort?'selected':''}>${l}</option>`).join('')}</select>
+  </div>
+  <div id="recWrap">${renderRecords()}</div>`;
+}
+function renderRecords(){
+  const list = filteredSessions();
+  if(!db.sessions.length) return `<div class="card empty">No study sessions yet. Start the timer — every focus session is saved here automatically.</div>`;
+  if(!list.length) return `<div class="card empty">No records match these filters.</div>`;
+  const total = list.reduce((a,s)=>a+s.minutes,0);
+  // per-subject breakdown
+  const bySub = {}; list.forEach(s => { const k = s.subject || 'No subject'; bySub[k] = (bySub[k]||0) + s.minutes; });
+  const subRows = Object.entries(bySub).sort((a,b)=>b[1]-a[1]);
+  let html = `<div class="card" style="margin-bottom:10px">
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px"><b>${list.length} session${list.length>1?'s':''} · ${fmtMin(total)}</b><small style="color:var(--muted)">avg ${fmtMin(total/list.length)}</small></div>
+    <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin-top:8px;background:var(--line)">${subRows.map(([k,m])=>`<div title="${esc(k)}: ${fmtMin(m)}" style="flex:${m};background:${k==='No subject'?'var(--muted)':subjectColor(k)}"></div>`).join('')}</div>
+    <div class="meta" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${subRows.map(([k,m])=>`<span class="chip"><span class="dot" style="background:${k==='No subject'?'var(--muted)':subjectColor(k)}"></span>${esc(k)} · ${fmtMin(m)}</span>`).join('')}</div>
+  </div>`;
+  if(recF.selecting){
+    const all = list.every(s=>recF.sel.has(s.id));
+    html += `<div class="selbar"><span class="t"><b>${recF.sel.size}</b> selected</span>
+      <button class="btn small" data-f="selAll">${all?'Clear':'Select all'}</button>
+      <button class="btn small danger" data-f="delSel" ${recF.sel.size?'':'disabled'}>${ic('trash',15)}Delete</button></div>`;
+  }
+  const row = s => {
+    const st = s.stopwatch ? 'Stopwatch' : s.manual ? 'Added manually' : s.completed ? '✓ Completed' : 'Stopped early';
+    return `<div class="rec">
+      ${recF.selecting ? `<input type="checkbox" data-sel="${s.id}" ${recF.sel.has(s.id)?'checked':''}>` : ''}
+      <div class="body">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${s.subject ? chip(s.subject) : '<span class="chip">No subject</span>'}${s.topicTitle?`<b style="font-size:14px">${esc(s.topicTitle)}</b>`:''}</div>
+        ${s.note ? `<div style="font-size:13px;margin-top:3px;word-break:break-word">${esc(s.note)}</div>` : ''}
+        <div class="tm">${recF.sort==='new'||recF.sort==='old' ? '' : fmt(dayOf(s.start))+' · '}${hm(s.start)}–${hm(s.end)} · ${st}</div>
+      </div>
+      <div class="dur">${fmtMin(s.minutes)}</div>
+      ${recF.selecting ? '' : `<button class="icon-btn" data-f="edit" data-id="${s.id}" title="Edit">${ic('edit',18)}</button><button class="icon-btn" data-f="del" data-id="${s.id}" title="Delete">${ic('trash',18)}</button>`}
+    </div>`;
+  };
+  if(recF.sort==='new' || recF.sort==='old'){
+    const groups = []; list.forEach(s => { const k = dayOf(s.start); const g = groups.at(-1); if(g && g.k===k) g.items.push(s); else groups.push({k, items:[s]}); });
+    html += groups.map(g => `<div class="day-h"><span>${g.k===today()?'Today':g.k===addDays(today(),-1)?'Yesterday':fmtLong(g.k)}</span><small>${fmtMin(g.items.reduce((a,s)=>a+s.minutes,0))}</small></div>
+      <div class="card recs">${g.items.map(row).join('')}</div>`).join('');
+  } else {
+    html += `<div class="card recs">${list.map(row).join('')}</div>`;
+  }
+  return html;
+}
+function refreshRecords(){ const w = $('#recWrap'); if(w) w.innerHTML = renderRecords(); }
+
+function deleteSessions(ids){
+  const set = new Set(ids);
+  const removed = db.sessions.filter(s => set.has(s.id));
+  db.sessions = db.sessions.filter(s => !set.has(s.id));
+  ids.forEach(id => recF.sel.delete(id));
+  save(); if(tab==='focus') render();
+  toast(`Deleted ${removed.length} record${removed.length>1?'s':''}`, () => { db.sessions.push(...removed); save(); if(tab==='focus') render(); });
+}
+function editSession(id){
+  const s = id ? db.sessions.find(x=>x.id===id) : null;
+  const st = new Date(s ? s.start : Date.now() - 25*60000);
+  openModal(`<h3>${s?'Edit study record':'Add study record'}</h3>
+    <div class="row">
+      <div><label>Date</label><input type="date" id="sDate" value="${ymd(st)}"></div>
+      <div><label>Start time</label><input type="time" id="sStart" value="${pad(st.getHours())}:${pad(st.getMinutes())}"></div>
+    </div>
+    <label>Minutes studied</label>
+    <div class="num"><input type="number" id="sMin" min="1" max="1440" value="${s?.minutes ?? db.focus.study}" style="width:100px"><span>minutes</span></div>
+    <label>Subject</label>
+    <input type="text" id="sSub" list="sSubList" value="${esc(s?.subject||'')}" placeholder="e.g. Biology">
+    <datalist id="sSubList">${sessionSubjects().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    <label>Topic (optional)</label>
+    <select id="sTopic">${topicOptions(s?.subject||'', s?.topicId||'')}</select>
+    <label>Note</label>
+    <input type="text" id="sNote" value="${esc(s?.note||'')}" placeholder="What did you work on?">
+    <div class="foot">
+      ${s?`<button class="btn danger" data-f="delOne" data-id="${s.id}">Delete</button>`:''}
+      <button class="btn" data-m="cancel">Cancel</button>
+      <button class="btn primary" data-f="saveSess" data-id="${s?.id||''}">${s?'Save':'Add record'}</button>
+    </div>`);
+}
+function saveSession(id){
+  const min = Math.round(+$('#sMin').value);
+  if(!(min >= 1 && min <= 1440)){ toast('Minutes must be between 1 and 1440'); return; }
+  const [y,mo,da] = ($('#sDate').value || today()).split('-').map(Number);
+  const [h,mi] = ($('#sStart').value || '00:00').split(':').map(Number);
+  const start = new Date(y, mo-1, da, h, mi).getTime();
+  const topicId = $('#sTopic').value; const t = topicId && getTopic(topicId);
+  const data = { start, end:start+min*60000, minutes:min, subject:$('#sSub').value.trim(), topicId: t?t.id:'', topicTitle: t?t.title:'', note:$('#sNote').value.trim() };
+  if(id){ Object.assign(db.sessions.find(x=>x.id===id), data); toast('Record updated'); }
+  else { db.sessions.push({ id:uid(), completed:false, manual:true, ...data }); toast('Record added'); }
+  save(); closeModal(); render();
+}
+function exportCsv(){
+  const list = filteredSessions();
+  if(!list.length){ toast('No records to export'); return; }
+  const q = v => `"${String(v??'').replace(/"/g,'""')}"`;
+  const rows = [['Date','Start','End','Minutes','Subject','Topic','Note','Status']]
+    .concat(list.map(s => [dayOf(s.start), hm(s.start), hm(s.end), s.minutes, s.subject, s.topicTitle, s.note, s.stopwatch?'Stopwatch':s.manual?'Manual':s.completed?'Completed':'Stopped early']));
+  download(`study-records-${today()}.csv`, '﻿' + rows.map(r=>r.map(q).join(',')).join('\r\n'), 'text/csv');
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-f]'); if(!el) return;
+  const d = el.dataset, f = db.focus;
+  if(d.f==='start') primaryToggle();
+  if(d.f==='swSave') swSave();
+  if(d.f==='swReset') swDiscard();
+  if(d.f==='mode'){
+    if(d.v === timer.mode || (d.v==='pomo' && !isWatch())) return;
+    if(timer.running || isActive() || swActive()){ toast(isWatch() ? 'Save or discard the stopwatch first' : 'Stop the Pomodoro timer first'); return; }
+    timer.mode = d.v; saveTimer(); render();
+  }
+  if(d.f==='skip') skipPhase();
+  if(d.f==='pip') popOut();
+  if(d.f==='testAlert'){ chime(); if(Notification?.permission==='granted') notify('Revise timer test', 'This is how you will be alerted when a session ends.', 'revise-focus', false); else toast('Sound played — desktop notifications are not turned on'); }
+  if(d.f==='allowNotif'){ enableNotif(); }
+  if(d.f==='stop') stopTimer();
+  if(d.f==='preset'){ f[d.k] = +d.v; save(); armClock(); render(); }
+  if(d.f==='add') editSession();
+  if(d.f==='edit') editSession(d.id);
+  if(d.f==='saveSess') saveSession(d.id);
+  if(d.f==='del') deleteSessions([d.id]);
+  if(d.f==='delOne'){ closeModal(); deleteSessions([d.id]); }
+  if(d.f==='csv') exportCsv();
+  if(d.f==='select'){ recF.selecting = !recF.selecting; recF.sel.clear(); render(); }
+  if(d.f==='selAll'){ const l = filteredSessions(); const all = l.every(s=>recF.sel.has(s.id)); l.forEach(s => all ? recF.sel.delete(s.id) : recF.sel.add(s.id)); refreshRecords(); }
+  if(d.f==='delSel' && recF.sel.size && confirm(`Delete ${recF.sel.size} record${recF.sel.size>1?'s':''}?`)){ deleteSessions([...recF.sel]); }
+});
+document.addEventListener('input', e => {
+  const id = e.target.id;
+  if(id==='fcSub'){ timer.subject = e.target.value; saveTimer(); $('#fcTopic').innerHTML = topicOptions(timer.subject.trim(), timer.topicId); }
+  if(id==='fcNote'){ timer.note = e.target.value; saveTimer(); }
+  if(id==='sSub'){ const cur = $('#sTopic').value; $('#sTopic').innerHTML = topicOptions(e.target.value.trim(), cur); }
+  if(id==='rq'){ recF.q = e.target.value; refreshRecords(); }
+});
+document.addEventListener('change', e => {
+  const id = e.target.id, f = db.focus, v = Math.round(+e.target.value);
+  const clampSet = (k, lo, hi) => { if(v >= lo && v <= hi){ f[k] = v; save(); render(); } else { toast(`Enter a number from ${lo} to ${hi}`); render(); } };
+  if(id==='fStudy') clampSet('study', 1, 240);
+  if(id==='fBrk') clampSet('brk', 1, 120);
+  if(id==='fLong') clampSet('longBrk', 1, 120);
+  if(id==='fEvery') clampSet('longEvery', 1, 12);
+  if(id==='fGoal') clampSet('goal', 5, 1440);
+  if(id==='fAuto'){ f.autoStart = e.target.checked; save(); }
+  if(id==='fSound'){ f.sound = e.target.checked; save(); if(f.sound) chime(); }
+  if(id==='fNow'){ f.nowPlaying = e.target.checked; save(); if(!f.nowPlaying) stopNowPlaying(); else if(timer.running) nowPlayingFromGesture(); }
+  if(id==='fNoise'){ f.noise = e.target.value; save(); if(timer.running) nowPlayingFromGesture(); }
+  if(id==='fcTopic'){
+    timer.topicId = e.target.value; const t = getTopic(timer.topicId);
+    if(t && !timer.subject.trim() && t.subject){ timer.subject = t.subject; $('#fcSub').value = t.subject; }
+    saveTimer();
+  }
+  if(id==='sTopic'){ const t = getTopic(e.target.value); if(t && !$('#sSub').value.trim()) $('#sSub').value = t.subject||''; }
+  if(id==='rSub'){ recF.subject = e.target.value; refreshRecords(); }
+  if(id==='rRange'){ recF.range = e.target.value; refreshRecords(); }
+  if(id==='rSort'){ recF.sort = e.target.value; refreshRecords(); }
+  if(e.target.dataset.sel){ const s = e.target.dataset.sel; e.target.checked ? recF.sel.add(s) : recF.sel.delete(s); refreshRecords(); }
+});
+// Timer heartbeat
+let wasRunning = anyRunning();
+armClock();
+setInterval(() => {
+  checkTimers();
+  updateTimerUI(); updateExternal();
+  if(wasRunning && !anyRunning()) updateBadge();
+  wasRunning = anyRunning();
+}, 500);
+if(!isWatch() && timer.running && Date.now() >= timer.endAt) setTimeout(() => finishPhase(timer.endAt), 0);
+
+/* ============ Pop-out timer + lock screen / notification bar ============ */
+/* 1) "Now Playing": a looping (silent or noise) audio track plus the Media Session API.
+      iOS & Android then show the timer on the lock screen / notification shade with a live
+      progress bar and play/pause/skip buttons — and the audio keeps the timer alive in the background.
+   2) Pop out: Document Picture-in-Picture (Chrome/Edge desktop) or video Picture-in-Picture. */
+let bgAudio = null, npKey = '';
+const noiseUrls = {};
+function noiseUrl(kind){
+  if(noiseUrls[kind]) return noiseUrls[kind];
+  const sr = 22050, n = sr * 12, fade = sr / 2, m = n - fade;
+  let b0=0,b1=0,b2=0,brown=0; const raw = new Float32Array(n);
+  for(let i=0;i<n;i++){
+    const w = Math.random()*2-1;
+    if(kind==='white') raw[i] = w*.18;
+    else if(kind==='pink'){ b0=.99765*b0+w*.099046; b1=.963*b1+w*.2965164; b2=.57*b2+w*1.0526913; raw[i]=(b0+b1+b2+w*.1848)*.05; }
+    else if(kind==='brown'){ brown=(brown+.02*w)/1.02; raw[i]=brown*1.6; }
+    else raw[i] = w * .00008; // practically silent, but a real audio track so the OS shows "Now Playing"
+  }
+  for(let i=0;i<fade;i++){ const t=i/fade; raw[i] = raw[i]*t + raw[m+i]*(1-t); } // seamless loop
+  const buf = new ArrayBuffer(44 + m*2), v = new DataView(buf);
+  const str = (o, t) => [...t].forEach((c, k) => v.setUint8(o+k, c.charCodeAt(0)));
+  str(0,'RIFF'); v.setUint32(4, 36+m*2, true); str(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); str(36,'data'); v.setUint32(40,m*2,true);
+  for(let i=0;i<m;i++) v.setInt16(44+i*2, Math.max(-1,Math.min(1,raw[i]))*32767, true);
+  return noiseUrls[kind] = URL.createObjectURL(new Blob([buf], {type:'audio/wav'}));
+}
+function nowPlayingFromGesture(){ // call from a click/tap so the browser allows audio
+  if(!db.focus.nowPlaying) return;
+  if(!anyRunning()){ bgAudio?.pause(); updateMediaSession(true); return; }
+  try{
+    if(!bgAudio){ bgAudio = new Audio(); bgAudio.loop = true; bgAudio.preload = 'auto'; bgAudio.setAttribute('playsinline',''); }
+    const kind = db.focus.noise || 'silent';
+    if(bgAudio.dataset.kind !== kind){ bgAudio.src = noiseUrl(kind); bgAudio.dataset.kind = kind; }
+    bgAudio.play().catch(()=>{});
+  }catch(e){}
+  setupMediaSession(); updateMediaSession(true);
+}
+function stopNowPlaying(){
+  try{ bgAudio?.pause(); }catch(e){}
+  if('mediaSession' in navigator){ try{ navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }catch(e){} }
+  npKey = '';
+}
+let msReady = false;
+function setupMediaSession(){
+  if(msReady || !('mediaSession' in navigator)) return; msReady = true;
+  const h = (a, fn) => { try{ navigator.mediaSession.setActionHandler(a, fn); }catch(e){} };
+  h('play', () => { if(!anyRunning()) primaryToggle(); });
+  h('pause', () => { if(anyRunning()) primaryToggle(); });
+  h('nexttrack', () => { if(isWatch()) return; skipPhase(); setTimeout(nowPlayingFromGesture, 50); });
+  h('stop', () => isWatch() ? swSave() : stopTimer());
+}
+function updateMediaSession(force){
+  if(!('mediaSession' in navigator) || !db.focus.nowPlaying) return;
+  if(isWatch()){
+    if(!swActive()){ if(npKey) stopNowPlaying(); return; }
+    const e = swElapsed(), s = sw(), key = ['w', s.running, Math.floor(e/60000), timer.subject].join('|');
+    if(force || key !== npKey){
+      npKey = key;
+      try{
+        navigator.mediaSession.metadata = new MediaMetadata({ title: `Stopwatch · ${fmtMin(Math.floor(e/60000))}${s.running?'':' (paused)'}`,
+          artist: timer.subject || 'Revise stopwatch', album: 'Revise',
+          artwork: [{src:'icon-192.png', sizes:'192x192', type:'image/png'},{src:'icon-512.png', sizes:'512x512', type:'image/png'}] });
+        navigator.mediaSession.playbackState = s.running ? 'playing' : 'paused';
+      }catch(err){}
+    }
+    try{ const dur = Math.max(3600, Math.ceil((e/1000 + 1)/3600)*3600); navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(dur, e/1000), playbackRate: 1 }); }catch(err){}
+    return;
+  }
+  if(!isActive() && timer.phase==='study' && !timer.running){ if(npKey) stopNowPlaying(); return; }
+  const rem = remainingMs(), tot = totalMs(), minsLeft = Math.ceil(rem/60000);
+  const key = [timer.phase, timer.running, minsLeft, timer.subject].join('|');
+  if(force || key !== npKey){
+    npKey = key;
+    try{
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: `${phaseName(timer.phase)} · ${minsLeft} min left${timer.running?'':' (paused)'}`,
+        artist: timer.subject ? `${timer.subject}${timer.topicId && getTopic(timer.topicId) ? ' — '+getTopic(timer.topicId).title : ''}` : 'Revise focus timer',
+        album: 'Revise',
+        artwork: [{src:'icon-192.png', sizes:'192x192', type:'image/png'},{src:'icon-512.png', sizes:'512x512', type:'image/png'}]
+      });
+      navigator.mediaSession.playbackState = timer.running ? 'playing' : 'paused';
+    }catch(e){}
+  }
+  try{ navigator.mediaSession.setPositionState({ duration: tot/1000, position: Math.min(tot, tot-rem)/1000, playbackRate: 1 }); }catch(e){}
+}
+
+/* --- Pop out --- */
+let pipWin = null, pipVideo = null, pipCanvas = null, pipCtx = null;
+const hasDocPip = () => 'documentPictureInPicture' in window;
+function prepPipVideo(){
+  if(hasDocPip() || pipVideo) return;
+  const v = document.createElement('video');
+  if(!(document.pictureInPictureEnabled || v.webkitSupportsPresentationMode)) return;
+  try{
+    pipCanvas = document.createElement('canvas'); pipCanvas.width = 480; pipCanvas.height = 270; pipCtx = pipCanvas.getContext('2d');
+    drawPip();
+    v.muted = true; v.playsInline = true; v.setAttribute('playsinline',''); v.autoplay = true;
+    v.srcObject = pipCanvas.captureStream(10);
+    v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none';
+    document.body.appendChild(v); v.play().catch(()=>{});
+    pipVideo = v;
+  }catch(e){ pipVideo = null; }
+}
+function dispState(){
+  if(isWatch()){ const e = swElapsed(), s = sw();
+    return { label: s.running ? 'Studying' : swActive() ? 'Paused' : 'Stopwatch', time: hms(e), frac: (e % 3600e3)/3600e3,
+             primary: s.running ? 'Pause' : swActive() ? 'Resume' : 'Start', second: 'Save' }; }
+  const rem = remainingMs(), tot = totalMs();
+  return { label: phaseName(timer.phase) + (isActive() && !timer.running ? ' · paused' : ''), time: clock(rem), frac: 1 - rem/tot,
+           primary: timer.running ? 'Pause' : isActive() ? 'Resume' : 'Start', second: 'Skip' };
+}
+function drawPip(){
+  if(!pipCtx) return;
+  const c = pipCtx, W = 480, H = 270, ds = dispState();
+  c.fillStyle = '#000'; c.fillRect(0,0,W,H);
+  c.textAlign = 'center'; c.fillStyle = '#8b8b8b'; c.font = '600 18px Inter, system-ui, sans-serif';
+  c.fillText(ds.label.toUpperCase().split('').join(String.fromCharCode(8202)), W/2, 62);
+  c.fillStyle = '#fff'; c.shadowColor = 'rgba(255,255,255,.8)'; c.shadowBlur = 24;
+  c.font = `500 ${ds.time.length > 5 ? 80 : 104}px "JetBrains Mono", ui-monospace, monospace`; c.fillText(ds.time, W/2, 165);
+  c.shadowBlur = 0; c.fillStyle = '#222'; c.fillRect(60, 205, W-120, 4);
+  c.fillStyle = '#fff'; c.shadowBlur = 12; c.fillRect(60, 205, (W-120)*ds.frac, 4); c.shadowBlur = 0;
+  if(timer.subject){ c.fillStyle = '#8b8b8b'; c.font = '16px Inter, system-ui, sans-serif'; c.fillText(timer.subject.slice(0,40), W/2, 242); }
+}
+const PIP_CSS = `body{margin:0;background:#000;color:#fff;font-family:Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;overflow:hidden}
+.w{text-align:center;width:100%;padding:12px}.ph{font-size:11px;letter-spacing:.25em;text-transform:uppercase;color:#8b8b8b;font-weight:600}
+.t{font:500 clamp(36px,22vw,84px)/1.1 "JetBrains Mono",ui-monospace,monospace;text-shadow:0 0 8px rgba(255,255,255,.7),0 0 24px rgba(255,255,255,.3);margin:6px 0 10px}
+.b{height:3px;background:#222;border-radius:2px;margin:0 8%}.b div{height:100%;background:#fff;box-shadow:0 0 8px #fff;border-radius:2px}
+.c{display:flex;gap:8px;justify-content:center;margin-top:14px}.c button{background:none;color:#fff;border:1px solid #444;border-radius:999px;padding:6px 14px;font:inherit;font-size:12px;cursor:pointer;letter-spacing:.08em;text-transform:uppercase}
+.c button.p{border-color:#fff;box-shadow:0 0 6px rgba(255,255,255,.6)}.s{color:#8b8b8b;font-size:12px;margin-top:8px}`;
+function updatePipWindow(){
+  if(!pipWin) return;
+  const d = pipWin.document, ds = dispState();
+  d.getElementById('pp').textContent = ds.label;
+  d.getElementById('pt').textContent = ds.time;
+  d.getElementById('pb').style.width = (100*ds.frac) + '%';
+  d.getElementById('ps').textContent = ds.primary;
+  d.getElementById('pk').textContent = ds.second;
+  d.getElementById('psub').textContent = timer.subject || '';
+}
+async function popOut(){
+  try{
+    if(hasDocPip()){
+      if(pipWin){ pipWin.close(); pipWin = null; return; }
+      pipWin = await documentPictureInPicture.requestWindow({ width: 300, height: 260 });
+      const d = pipWin.document;
+      const st = d.createElement('style'); st.textContent = PIP_CSS; d.head.appendChild(st);
+      const fl = d.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap'; d.head.appendChild(fl);
+      d.title = 'Revise timer';
+      d.body.innerHTML = '<div class="w"><div class="ph" id="pp"></div><div class="t" id="pt"></div><div class="b"><div id="pb"></div></div><div class="c"><button class="p" id="ps"></button><button id="pk">Skip</button></div><div class="s" id="psub"></div></div>';
+      d.getElementById('ps').onclick = () => primaryToggle();
+      d.getElementById('pk').onclick = () => isWatch() ? swSave() : skipPhase();
+      pipWin.addEventListener('pagehide', () => { pipWin = null; });
+      updatePipWindow();
+      return;
+    }
+    prepPipVideo();
+    if(!pipVideo) throw new Error('unsupported');
+    if(document.pictureInPictureElement){ await document.exitPictureInPicture(); return; }
+    drawPip();
+    if(document.pictureInPictureEnabled && pipVideo.requestPictureInPicture){ await pipVideo.requestPictureInPicture(); setupMediaSession(); return; }
+    if(pipVideo.webkitSupportsPresentationMode?.('picture-in-picture')){ pipVideo.webkitSetPresentationMode('picture-in-picture'); return; }
+    throw new Error('unsupported');
+  }catch(e){
+    toast(db.focus.nowPlaying ? "Pop-out isn't supported in this browser. While the timer runs, it shows on your lock screen and notification bar instead."
+                              : "Pop-out isn't supported in this browser. Turn on 'Show timer on lock screen' in the timer settings instead.");
+  }
+}
+let lastPipDraw = 0;
+function updateExternal(){
+  updatePipWindow();
+  if(pipVideo && Date.now() - lastPipDraw > 450){ lastPipDraw = Date.now(); drawPip(); }
+  // keep audio in step with the timer (pausing is always allowed; playing may need a tap)
+  if(bgAudio && !anyRunning() && !bgAudio.paused) bgAudio.pause();
+  if(bgAudio && anyRunning() && bgAudio.paused && db.focus.nowPlaying) bgAudio.play().catch(()=>{});
+  updateMediaSession(false);
+}
+
+/* ============ Cloud sync (private GitHub Gist) ============ */
+const SKEY = 'revise-me.sync', GIST_FILE = 'revise-data.json';
+let sync = (() => { try{ return JSON.parse(localStorage.getItem(SKEY)||'{}'); }catch(e){ return {}; } })();
+let syncState = 'idle', syncErr = '', syncTimer = null, syncing = false, syncAgain = false, pendingRender = false;
+function saveSyncCfg(){ try{ localStorage.setItem(SKEY, JSON.stringify(sync)); }catch(e){} }
+
+async function gh(path, opts = {}){
+  const res = await fetch('https://api.github.com' + path, { ...opts, cache:'no-store',
+    headers:{ 'Accept':'application/vnd.github+json', 'Authorization':'Bearer ' + sync.token, ...(opts.body ? {'Content-Type':'application/json'} : {}) } });
+  if(res.status === 401){ const e = new Error('auth'); e.status = 401; throw e; }
+  if(!res.ok){ const e = new Error('GitHub error ' + res.status); e.status = res.status; throw e; }
+  return res.json();
+}
+// Merge two copies: newest version of each item wins; deletions (tombstones) win over older versions.
+function mergeData(a, b){
+  const del = {...(a.deleted||{})};
+  for(const [k,v] of Object.entries(b.deleted||{})) if(!(del[k] >= v)) del[k] = v;
+  const cutoff = Date.now() - 90*864e5;
+  for(const k in del) if(del[k] < cutoff) delete del[k];
+  const mergeArr = (x, y) => {
+    const m = new Map();
+    for(const it of [...(x||[]), ...(y||[])]){ const c = m.get(it.id); if(!c || (it.updated||0) > (c.updated||0)) m.set(it.id, it); }
+    return [...m.values()].filter(it => !(del[it.id] && del[it.id] >= (it.updated||0)));
+  };
+  const out = {...a, topics:mergeArr(a.topics, b.topics), sessions:mergeArr(a.sessions, b.sessions), log:mergeArr(a.log, b.log), fixes:mergeArr(a.fixes, b.fixes), deleted:del, meta:{...a.meta}};
+  if((b.meta?.settingsUpdated||0) > (a.meta?.settingsUpdated||0)){ out.settings = {...a.settings, ...pick(b.settings||{}, SYNCED_SETTINGS)}; out.meta.settingsUpdated = b.meta.settingsUpdated; }
+  if((b.meta?.focusUpdated||0) > (a.meta?.focusUpdated||0)){ out.focus = {...a.focus, ...(b.focus||{})}; out.meta.focusUpdated = b.meta.focusUpdated; }
+  return out;
+}
+const byId = arr => [...arr].sort((x,y) => x.id < y.id ? -1 : 1);
+const core = d => JSON.stringify([byId(d.topics), byId(d.sessions), byId(d.log), byId(d.fixes), Object.entries(d.deleted).sort(), pick(d.settings, SYNCED_SETTINGS), d.focus]);
+const APP_VERSION = 2;
+const payload = d => JSON.stringify({ app:'revise', version:1, appVersion:APP_VERSION, savedAt:Date.now(), topics:d.topics, sessions:d.sessions, log:d.log, fixes:d.fixes,
+  deleted:d.deleted, meta:d.meta, settings:pick(d.settings, SYNCED_SETTINGS), focus:d.focus });
+
+async function readRemote(){
+  const g = await gh('/gists/' + sync.gistId);
+  const f = g.files && g.files[GIST_FILE];
+  if(!f) return null;
+  const text = f.truncated ? await (await fetch(f.raw_url, {cache:'no-store'})).text() : f.content;
+  try{ return JSON.parse(text); }catch(e){ return null; }
+}
+async function createGist(){
+  const g = await gh('/gists', { method:'POST', body: JSON.stringify({ description:'Revise app data (used to sync your devices)', public:false, files:{ [GIST_FILE]:{ content: payload(db) } } }) });
+  sync.gistId = g.id; saveSyncCfg();
+}
+async function syncNow(){
+  if(!sync.token || !sync.gistId) return;
+  if(syncing){ syncAgain = true; return; }
+  clearTimeout(syncTimer); syncTimer = null;
+  if(!navigator.onLine){ setSyncState('offline'); return; }
+  syncing = true; setSyncState('syncing');
+  try{
+    let remote = null;
+    try{ remote = await readRemote(); }
+    catch(e){ if(e.status === 404){ await createGist(); } else throw e; }
+    const before = core(db);
+    if(remote && (remote.appVersion||1) > APP_VERSION){ checkForUpdate(); throw new Error('Updating the app — reopen it in a moment'); } // never merge with an old app
+    const r = remote ? normalize(remote) : null;
+    if(r){ db = normalize(mergeData(db, r)); snap = indexSnap(db); writeLocal(); }
+    if(!r || core(r) !== core(db)){
+      await gh('/gists/' + sync.gistId, { method:'PATCH', body: JSON.stringify({ files:{ [GIST_FILE]:{ content: payload(db) } } }) });
+    }
+    sync.last = Date.now(); saveSyncCfg(); syncErr = ''; setSyncState('ok');
+    if(core(db) !== before) refreshAfterSync();
+  }catch(e){
+    syncErr = e.status === 401 ? 'GitHub did not accept your token (it may have expired). Disconnect and connect again with a new token.'
+            : e.status === 403 || e.status === 404 ? 'Your token does not have permission to use Gists. Make sure the "gist" box is ticked.'
+            : 'Could not reach GitHub — will retry automatically.';
+    setSyncState('error');
+  }finally{
+    syncing = false;
+    if(syncAgain){ syncAgain = false; syncNow(); }
+  }
+}
+function scheduleSync(){
+  if(!sync.token) return;
+  clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 2000);
+  if(!syncing) setSyncState('pending');
+}
+function refreshAfterSync(){
+  const a = document.activeElement;
+  if($('#modalRoot').innerHTML || (a && a.closest('#view') && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) pendingRender = true;
+  else render();
+}
+function ago(ts){
+  if(!ts) return 'never';
+  const s = Math.round((Date.now()-ts)/1000);
+  return s < 10 ? 'just now' : s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s/60)} min ago` : s < 86400 ? `${Math.round(s/3600)} h ago` : new Date(ts).toLocaleString();
+}
+function syncStatusText(){
+  if(syncState === 'error') return '' + syncErr;
+  if(syncState === 'offline') return 'Offline — changes are saved and will sync when you are back online.';
+  if(syncState === 'syncing' || syncState === 'pending') return 'Syncing…';
+  return `Up to date · last synced ${ago(sync.last)}`;
+}
+function setSyncState(st){
+  syncState = st;
+  const b = $('#syncBtn');
+  if(b){
+    b.classList.toggle('hidden', !sync.token);
+    b.innerHTML = ic('cloud',20) + ({syncing:'…', pending:'…', ok:'', error:'!', offline:'×', idle:''}[st] || '');
+    b.style.color = st === 'error' ? 'var(--text)' : '';
+    b.title = syncStatusText();
+  }
+  const el = $('#syncStatus'); if(el) el.textContent = syncStatusText();
+}
+const encodeCode = () => btoa(JSON.stringify({t:sync.token, g:sync.gistId})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function decodeCode(c){
+  try{ const o = JSON.parse(atob(c.trim().replace(/-/g,'+').replace(/_/g,'/'))); if(o.t && o.g) return o; }catch(e){}
+  return null;
+}
+const syncLink = () => `${location.origin}${location.pathname}#sync=${encodeCode()}`;
+
+async function connectSync(input){
+  input = (input||'').trim();
+  if(!input){ toast('Paste your GitHub token or a sync code'); return; }
+  const fromLink = input.match(/#sync=([\w-]+)/);
+  const code = decodeCode(fromLink ? fromLink[1] : input);
+  sync = code ? { token:code.t, gistId:code.g } : { token:input };
+  try{
+    const me = await gh('/user'); sync.user = me.login;
+    if(!sync.gistId){
+      const list = await gh('/gists?per_page=100');
+      const found = list.find(g => g.files && g.files[GIST_FILE]);
+      if(found) sync.gistId = found.id; else await createGist();
+    }
+    saveSyncCfg();
+    await syncNow();
+    if(syncState === 'error') throw Object.assign(new Error(syncErr), {shown:true});
+    toast('Sync is on — this device is now linked');
+    render();
+  }catch(e){
+    sync = {}; saveSyncCfg(); setSyncState('idle');
+    toast(e.shown ? e.message : e.status === 401 ? 'GitHub did not accept that token' : 'Could not connect: ' + e.message);
+  }
+}
+function renderSyncCard(){
+  if(!sync.token) return `<div class="card">
+    <b>Sync phone &amp; laptop</b>
+    <p>Keep the same topics, checks, fix list and study records on all your devices. Everything is stored in a <b>private Gist on your own GitHub account</b> — no other server involved.</p>
+    <ol style="font-size:13px;padding-left:18px;margin:8px 0;color:var(--muted)">
+      <li><a href="https://github.com/settings/tokens/new?scopes=gist&description=Revise%20sync" target="_blank" rel="noopener">Create a GitHub token</a> (the <b>gist</b> box is already ticked). Set <b>Expiration</b> to <i>No expiration</i>, click <b>Generate token</b>, and copy it.</li>
+      <li>Paste it below and press <b>Connect</b>.</li>
+      <li>On your other device, use <b>Link another device</b> — you don't need a second token.</li>
+    </ol>
+    <input type="password" id="syncInput" placeholder="Paste token (ghp_…) or a sync code" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="row" style="margin-top:8px"><button class="btn primary" data-act="syncConnect">Connect</button></div>
+  </div>`;
+  return `<div class="card">
+    <b>Sync is on</b>${sync.user ? ` <small style="color:var(--muted)">· GitHub @${esc(sync.user)}</small>` : ''}
+    <p id="syncStatus">${esc(syncStatusText())}</p>
+    <div class="row" style="flex-wrap:wrap;margin-top:8px">
+      <button class="btn" data-act="syncNow">${ic('refresh',16)}Sync now</button>
+      <button class="btn" data-act="syncLink">${ic('link',16)}Link another device</button>
+      <button class="btn ghost danger" data-act="syncOff">Disconnect</button>
+    </div>
+    <div id="linkBox" class="hidden" style="margin-top:12px;text-align:center">
+      <p>Scan with your phone camera, or open this link on the other device:</p>
+      <div id="qr" style="display:inline-block;background:#fff;padding:10px;border-radius:10px;margin:6px 0"></div>
+      <input type="text" id="linkText" readonly value="" style="font-size:12px">
+      <div class="row" style="margin-top:8px;flex-wrap:wrap">
+        <button class="btn small" data-act="copyLink">Copy link</button>
+        <button class="btn small" data-act="copyCode">Copy sync code</button>
+      </div>
+      <p style="text-align:left"><b>iPhone home-screen app:</b> it keeps its own storage, so open the installed app → Settings → paste the <b>sync code</b> there.<br>This link works like a password for your Revise data — only open it on your own devices.</p>
+    </div>
+  </div>`;
+}
+function loadScript(src){ return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+async function showLinkBox(){
+  const box = $('#linkBox'); box.classList.toggle('hidden'); if(box.classList.contains('hidden')) return;
+  $('#linkText').value = syncLink();
+  try{
+    if(!window.QRCode) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');
+    $('#qr').innerHTML = ''; new QRCode($('#qr'), { text: syncLink(), width:200, height:200, correctLevel: QRCode.CorrectLevel.L });
+  }catch(e){ $('#qr').outerHTML = '<p>(QR code needs an internet connection — use the link instead.)</p>'; }
+}
+async function copy(text, what){
+  try{ await navigator.clipboard.writeText(text); toast(what + ' copied'); }
+  catch(e){ const i = $('#linkText'); i.value = text; i.select(); toast('Press Ctrl+C / Copy to copy'); }
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]')?.dataset.act;
+  if(a === 'syncConnect') connectSync($('#syncInput').value);
+  if(a === 'syncNow') syncNow();
+  if(a === 'syncLink') showLinkBox();
+  if(a === 'copyLink') copy(syncLink(), 'Link');
+  if(a === 'copyCode') copy(encodeCode(), 'Sync code');
+  if(a === 'syncOff' && confirm('Stop syncing this device? Your data stays on this device and in your GitHub Gist.')){ sync = {}; saveSyncCfg(); setSyncState('idle'); render(); }
+});
+$('#syncBtn').onclick = () => { if(syncState === 'error'){ tab = 'settings'; render(); } syncNow(); };
+function checkSyncHash(){
+  const m = location.hash.match(/sync=([\w-]+)/);
+  if(!m) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  const c = decodeCode(m[1]);
+  if(c && (!sync.token || sync.gistId !== c.g) && confirm('Link this device to your Revise sync? Your data from this device will be merged in.')){ connectSync(m[1]); return true; }
+  return false;
+}
+function initSync(){
+  addEventListener('hashchange', checkSyncHash);
+  setSyncState('idle');
+  if(!checkSyncHash() && sync.token) syncNow();
+  document.addEventListener('visibilitychange', () => { if(sync.token) syncNow(); });
+  addEventListener('online', () => syncNow());
+  setInterval(() => { if(sync.token && !document.hidden) syncNow(); }, 60000);
+  setInterval(() => { const el = $('#syncStatus'); if(el && syncState === 'ok') el.textContent = syncStatusText(); }, 15000);
+}
+
+/* ============ PWA ============ */
+let deferredInstall = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; const b=$('#installBtn'); if(b) b.classList.remove('hidden'); });
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  const hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r => { swReg = r; registerPeriodic(); syncToSW(); r.update().catch(()=>{}); }).catch(()=>{});
+  // A new version was installed: reload so this device never keeps running old code
+  // (timer and data live in localStorage, so a reload loses nothing).
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if(hadSW && !reloading){ reloading = true; location.reload(); } });
+}
+function checkForUpdate(){ try{ swReg && swReg.update(); }catch(e){} }
+// Re-check when the app comes back to the foreground, and every minute while open
+document.addEventListener('visibilitychange', () => { if(!document.hidden){ checkForUpdate(); render(); checkReminder(); } });
+let lastDay = today();
+setInterval(() => { if(today()!==lastDay){ lastDay=today(); render(); } checkReminder(); }, 60000);
+
+document.querySelectorAll('[data-ic]').forEach(el => el.innerHTML = ic(el.dataset.ic, el.id==='fab' ? 26 : 22));
+applyTheme();
+render();
+initSync();
+setTimeout(checkReminder, 1500);
+</script>
+</body>
+</html>
